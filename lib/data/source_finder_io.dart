@@ -1577,7 +1577,7 @@ Future<int> deliverFinderBatch(
         return false;
       }
       await writeSnapshot(e.id, found.quotes,
-          replaceMissing: client.complete[e.id] ?? true);
+          replaceMissing: client.complete[e.id] ?? false);
       await finder.verdict(h.entry.key,
           rows: found.quotes.length,
           note: 'هوش جستجوگر ۱: ${found.quotes.length} ردیف معتبر');

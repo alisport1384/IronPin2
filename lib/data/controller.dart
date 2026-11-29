@@ -1477,10 +1477,30 @@ class MarketController extends ChangeNotifier {
 
   bool _quotesLoaded = false;
 
+  /// Every offer row stored on the device (`latest`, current or not). The
+  /// header shows this number: [quotes] holds only the rows that are in a
+  /// source's current list, so its length is not "what is saved" and may
+  /// legitimately go down when a catalogue drops a product.
+  int storedRows = 0;
+
+  /// The number shown as «ردیف ذخیره‌شده». Never below the in-memory rows, so
+  /// a controller whose rows were set directly still reads sensibly.
+  int get storedRowCount =>
+      storedRows > quotes.length ? storedRows : quotes.length;
+
+  Future<void> _syncStates() async {
+    states = await store.syncStates();
+    try {
+      storedRows = await store.latestCount();
+    } catch (error, stack) {
+      AppLogger.instance.capture(error, stack, section: 'store');
+    }
+  }
+
   Future<void> reload() async {
     quotes = await store.latest();
     _quotesLoaded = true;
-    states = await store.syncStates();
+    await _syncStates();
     _notify();
     // Only after startup is complete: the index read must never sit in front of
     // the first prices on screen (both share one SQLite connection). A refresh
@@ -1679,7 +1699,7 @@ class MarketController extends ChangeNotifier {
           if (!batch.contains(q.endpoint)) q,
         ...fresh,
       ];
-      states = await store.syncStates();
+      await _syncStates();
       _notify();
     });
     // A failed publication must not poison the queue. Reconcile from disk at
@@ -1999,7 +2019,7 @@ class MarketController extends ChangeNotifier {
                 await _recordSourceScanned(e.id);
               } else {
                 await store.saveSnapshot(e.id, found.quotes,
-                    replaceMissing: client.complete[e.id] ?? true);
+                    replaceMissing: client.complete[e.id] ?? false);
                 await _recordSourceScanned(e.id);
                 _indexStale = true;
                 historyRevision++;
@@ -2054,7 +2074,7 @@ class MarketController extends ChangeNotifier {
         if (_publishFailed || !_quotesLoaded) {
           await reload();
         } else {
-          states = await store.syncStates();
+          await _syncStates();
           _notify();
         }
       } finally {
@@ -2259,7 +2279,7 @@ class MarketController extends ChangeNotifier {
             continue;
           }
           await store.saveSnapshot(e.id, found.quotes,
-              replaceMissing: client.complete[e.id] ?? true);
+              replaceMissing: client.complete[e.id] ?? false);
           await _recordSourceScanned(e.id);
           // Fresh rows are derived at write time; drop the previous answers.
           // The index itself is rebuilt once, when the refresh finishes.
@@ -2348,7 +2368,7 @@ class MarketController extends ChangeNotifier {
         } else {
           // Every successful source is already decoded; do not allocate another
           // full archive just to publish the final status (including failures).
-          states = await store.syncStates();
+          await _syncStates();
           _notify();
         }
         await AppLogger.instance

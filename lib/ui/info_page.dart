@@ -100,6 +100,7 @@ class _InfoPageState extends State<InfoPage> {
             widget.c.selectedCity.isEmpty ? 'همه شهرها' : widget.c.selectedCity,
         'enabledSources': widget.c.enabled.length,
         'registeredRows': widget.c.quotes.length,
+        'storedRows': await widget.c.store.latestCount(),
         'visibleRows': widget.c.candidateCount,
         'historyRows': await widget.c.store.historyCount(),
         'lastError': AppLogger.instance.lastError ?? 'ندارد',

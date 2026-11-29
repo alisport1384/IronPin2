@@ -102,7 +102,7 @@ void main() {
     await store.saveSnapshot('e', [q(110)], replaceMissing: false);
     expect((await store.latest()).length, 2);
     expect((await store.latest()).firstWhere((r) => r.id == 'b').amount, 200);
-    expect((await store.syncStates())['e']!['message'], contains('پوشش محدود'));
+    expect((await store.syncStates())['e']!['message'], contains('ردیف‌های قبلی حفظ شدند'));
   });
   test(
       'v2 reparsing retires old v1 model ids only in reread posts; history and unread data survive',

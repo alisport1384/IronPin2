@@ -241,7 +241,7 @@ Future<bool> _runExternalBackground(
           continue;
         }
         await store.saveSnapshot(endpoint.id, found.quotes,
-            replaceMissing: client.complete[endpoint.id] ?? true);
+            replaceMissing: client.complete[endpoint.id] ?? false);
         completed++;
       } catch (error) {
         await store.failure(
@@ -364,7 +364,7 @@ Future<bool> runBackgroundScan() async {
           continue;
         }
         await store.saveSnapshot(endpoint.id, found.quotes,
-            replaceMissing: client.complete[endpoint.id] ?? true);
+            replaceMissing: client.complete[endpoint.id] ?? false);
         completed++;
       } catch (error) {
         await store.failure(

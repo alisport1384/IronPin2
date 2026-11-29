@@ -816,7 +816,16 @@ class SourceClient {
       }
     }
     discoveries[e.id] = found.values.toList();
-    complete[e.id] = finished;
+    // `complete` decides `replaceMissing` for every caller (foreground,
+    // external mode, background and the finder hand-over). A public message
+    // channel is an append-only feed: a post that is no longer in the preview
+    // (it scrolled off, the platform shows only the newest posts, it aged past
+    // the window, or the page has no "older" anchor) was NOT withdrawn by the
+    // seller. Treating such a read as complete switched those rows off and the
+    // stored-row counter fell after a few days of refreshes (v0.9.28 fix).
+    // Channel reads therefore always merge; only a one-page table source,
+    // which really is the seller's current catalogue, may replace its rows.
+    complete[e.id] = channel ? false : finished;
     await AppLogger.instance.record('parser', 'parsed', {
       'endpoint': e.id,
       'rows': all.length,

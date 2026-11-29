@@ -342,8 +342,8 @@ class _MarketHomeState extends State<MarketHome> with WidgetsBindingObserver {
                                                   : 'دریافت فهرست منابع از سرور')
                                           : 'دریافت منابع ${fmt(c.finished)} / ${fmt(c.refreshTotal > 0 ? c.refreshTotal : c.enabled.length)}')
                                       : (c.externalScanMode
-                                          ? '${fmt(c.quotes.length)} ردیف • منابع سرور'
-                                          : '${fmt(c.quotes.length)} ردیف ذخیره‌شده روی دستگاه'),
+                                          ? '${fmt(c.storedRowCount)} ردیف ذخیره‌شده • ${fmt(c.quotes.length)} فعال • منابع سرور'
+                                          : '${fmt(c.storedRowCount)} ردیف ذخیره‌شده روی دستگاه • ${fmt(c.quotes.length)} فعال'),
                                   style: const TextStyle(
                                       color: Colors.white70, fontSize: 10),
                                   maxLines: 1,

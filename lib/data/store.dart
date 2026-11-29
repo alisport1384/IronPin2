@@ -479,7 +479,7 @@ class MarketStore {
             'attempted_at': now,
             'success_at': now,
             'message':
-                '${quotes.length} ردیف دریافت شد${replaceMissing ? '' : '؛ پوشش محدود/ورودی دستی؛ موارد قبلی حفظ شدند'}'
+                '${quotes.length} ردیف دریافت شد${replaceMissing ? '' : '؛ ادغام افزایشی؛ ردیف‌های قبلی حفظ شدند'}'
           },
           conflictAlgorithm: ConflictAlgorithm.replace);
     });
@@ -1043,6 +1043,15 @@ class MarketStore {
         {'deleted': deleted, 'month': retentionMonth(now)});
     return deleted;
   }
+
+  /// Every offer row kept on the device, current or not (`active=0` rows are
+  /// offers that left a source's current list; they are still stored and
+  /// still selectable in the prices/range tabs). This, not the active subset,
+  /// is what the header calls «ردیف ذخیره‌شده».
+  Future<int> latestCount() async =>
+      Sqflite.firstIntValue(
+          await db.rawQuery('SELECT COUNT(*) FROM latest')) ??
+      0;
 
   Future<int> historyCount() async =>
       Sqflite.firstIntValue(
