@@ -115,7 +115,7 @@ void main() {
                 child: QuoteCard(
                     q: rial,
                     basis: 'original',
-                    onChart: () => charted = rial))));
+                    onChart: () => charted = rial)))));
     await t.pumpAndSettle();
     expect(find.byTooltip('نمایش نمودار همین پیشنهاد'), findsOneWidget);
     await t.tap(find.byTooltip('نمایش نمودار همین پیشنهاد'));
