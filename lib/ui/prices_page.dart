@@ -330,7 +330,7 @@ class _QuoteCardState extends State<QuoteCard> {
                 style: const TextStyle(
                     fontSize: 12, fontWeight: FontWeight.w600, height: 1.45)),
             trailing: SizedBox(
-                width: 143,
+                width: 180,
                 child: Row(children: [
                   Expanded(
                       child: Column(
@@ -350,7 +350,14 @@ class _QuoteCardState extends State<QuoteCard> {
                                 style:
                                     const TextStyle(fontSize: 9, color: muted)))
                       ])),
-                  const SizedBox(width: 5),
+                  IconButton(
+                      tooltip: 'نمایش نمودار همین پیشنهاد',
+                      padding: EdgeInsets.zero,
+                      constraints:
+                          const BoxConstraints(minWidth: 36, minHeight: 36),
+                      icon: const Icon(Icons.show_chart, size: 19),
+                      onPressed: widget.onChart),
+                  const SizedBox(width: 2),
                   Icon(_expanded ? Icons.expand_less : Icons.expand_more,
                       size: 17, color: muted)
                 ])),

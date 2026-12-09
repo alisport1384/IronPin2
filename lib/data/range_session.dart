@@ -333,7 +333,6 @@ class RangeSession {
     required String city,
     required DateTime at,
     int windowDays = 0,
-    Duration timeout = const Duration(seconds: 45),
   }) async {
     final key = scopeKey(
         family: family,
@@ -350,8 +349,7 @@ class RangeSession {
     // The same confirmation asked twice at once is computed once.
     final pending = _inFlight[key];
     if (pending != null) return pending;
-    final future =
-        _confirm(key, family, fields, basis, city, at, windowDays, timeout);
+    final future = _confirm(key, family, fields, basis, city, at, windowDays);
     _inFlight[key] = future;
     try {
       return await future;
@@ -534,8 +532,7 @@ class RangeSession {
       String basis,
       String city,
       DateTime at,
-      int windowDays,
-      Duration timeout) async {
+      int windowDays) async {
     await ensureIndex(at, windowDays: windowDays);
     final again = cached(key, at);
     if (again != null) return again.asMemory();
@@ -560,7 +557,7 @@ class RangeSession {
     // The projection is CPU-bound over the matching family: run it off the
     // isolate that draws frames, and keep one implementation for both paths.
     computeRuns++;
-    final answer = await compute(_answerInBackground, input).timeout(timeout);
+    final answer = await compute(_answerInBackground, input);
     _answers[key] = answer;
     await AppLogger.instance.record('range', 'confirmed_from_index', {
       'rows': _index.length,

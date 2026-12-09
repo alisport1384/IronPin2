@@ -108,12 +108,18 @@ void main() {
       'explicit rial price is converted once in card, unit panel and details',
       (t) async {
     final rial = Quote.fromJson({...q(470000).toJson(), 'currency': 'ریال'});
+    Quote? charted;
     await t.pumpWidget(MaterialApp(
         home: Scaffold(
             body: SingleChildScrollView(
-                child:
-                    QuoteCard(q: rial, basis: 'original', onChart: () {})))));
+                child: QuoteCard(
+                    q: rial,
+                    basis: 'original',
+                    onChart: () => charted = rial))));
     await t.pumpAndSettle();
+    expect(find.byTooltip('نمایش نمودار همین پیشنهاد'), findsOneWidget);
+    await t.tap(find.byTooltip('نمایش نمودار همین پیشنهاد'));
+    expect(charted?.id, rial.id);
     expect(find.text('۴۷٬۰۰۰٫۰۰'), findsOneWidget);
     expect(find.text('تومان / کیلوگرم'), findsOneWidget);
     await t.tap(find.text('ورق سیاه ۳'));
@@ -145,7 +151,10 @@ void main() {
       c.dispose();
       await store.close();
     });
-    await t.pumpWidget(MaterialApp(home: Scaffold(body: RangePage(c: c))));
+    Quote? charted;
+    await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: RangePage(c: c, onChart: (quote) => charted = quote))));
     await t.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 150)));
     await t.pumpAndSettle();
@@ -163,6 +172,15 @@ void main() {
     await t.scrollUntilVisible(find.text('۱۵۰ تومان / کیلوگرم'), 300,
         scrollable: find.byType(Scrollable).first);
     expect(find.text('۱۵۰ تومان / کیلوگرم'), findsOneWidget);
+    for (final label in ['میانگین', 'بالاترین', 'پایین‌ترین']) {
+      expect(find.byTooltip('نمودار پیشنهاد نمایندهٔ $label'), findsOneWidget);
+    }
+    final meanChart = find.byTooltip('نمودار پیشنهاد نمایندهٔ میانگین');
+    await t.ensureVisible(meanChart);
+    await t.tap(meanChart);
+    expect(charted, isNotNull,
+        reason: 'the metric chart must open a real candidate, not a synthetic mean');
+    expect({'a', 'b'}, contains(charted!.id));
     // The card now states the product's three indicators, so its cost section
     // sits lower: bring it into the viewport before tapping it.
     final costTile = find.text('محاسبه هزینه • کیلوگرم');

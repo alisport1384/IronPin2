@@ -114,12 +114,10 @@ class RangeWorker {
     }
     _to!.send({'type': 'load', 'id': id, 'token': token, 'rows': rows});
     try {
-      await completer.future.timeout(const Duration(seconds: 60),
-          onTimeout: () {
-        _waiting.remove(id);
-        throw TimeoutException(
-            'بارگذاری فهرست محلی طول کشید', const Duration(seconds: 60));
-      });
+      // Large local archives may take longer than an arbitrary wall-clock
+      // threshold to cross into the isolate. Let the transfer finish; an
+      // explicit cancellation/dispose still tears the worker down.
+      await completer.future;
       _loadedToken = token;
       _rows = rows.length;
     } finally {
@@ -138,7 +136,6 @@ class RangeWorker {
     required String city,
     required int nowMs,
     int windowMs = 48 * 3600 * 1000,
-    Duration timeout = const Duration(seconds: 45),
     void Function(int done, int total)? onProgress,
   }) async {
     await _start();
@@ -157,11 +154,11 @@ class RangeWorker {
       'now': nowMs,
       'windowMs': windowMs,
     });
+    // Candidate volume is device-dependent. Do not turn a slow but valid
+    // calculation into a false error; the page can explicitly cancel by
+    // disposing this worker when its scope is invalidated.
     try {
-      return await completer.future.timeout(timeout, onTimeout: () {
-        _to?.send({'type': 'cancel', 'id': id});
-        throw TimeoutException('Range calculation timed out', timeout);
-      });
+      return await completer.future;
     } finally {
       _waiting.remove(id);
       _progress.remove(id);

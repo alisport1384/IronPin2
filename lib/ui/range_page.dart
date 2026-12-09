@@ -49,13 +49,12 @@ String candidatePriceTextOf(Quote q) {
 
 class RangePage extends StatefulWidget {
   final MarketController c;
-  final Duration taskTimeout, readTimeout;
+  final Duration readTimeout;
   final ValueChanged<Quote>? onChart;
   const RangePage(
       {super.key,
       required this.c,
       this.onChart,
-      this.taskTimeout = const Duration(seconds: 45),
       this.readTimeout = const Duration(seconds: 20)});
   @override
   State<RangePage> createState() => _RangePageState();
@@ -96,6 +95,7 @@ class _RangePageState extends State<RangePage> {
   final search = TextEditingController();
   @override
   void dispose() {
+    if (calculating) RangeWorker.shared.dispose();
     generation++;
     for (final c in [...fields.values, search]) {
       c.dispose();
@@ -104,6 +104,7 @@ class _RangePageState extends State<RangePage> {
   }
 
   void invalidate() {
+    if (calculating) RangeWorker.shared.dispose();
     generation++;
     selection = null;
     result = null;
@@ -217,6 +218,37 @@ class _RangePageState extends State<RangePage> {
     ];
   }
 
+  Quote _closestOffer(PriceRange range, double target) {
+    var closest = range.example;
+    var gap = double.infinity;
+    for (final quote in range.announcements) {
+      final price = toman(quote.priceFor(range.basis), quote.currency);
+      if (price == null) continue;
+      final candidateGap = (price - target).abs();
+      if (candidateGap < gap) {
+        closest = quote;
+        gap = candidateGap;
+      }
+    }
+    return closest;
+  }
+
+  Widget _rangeMetric(PriceRange range, String label, double value) {
+    final decimals = label == 'بالاترین' || label == 'پایین‌ترین' ? 2 : 0;
+    return Row(children: [
+      Expanded(
+          child: Text(
+              '$label: ${fmt(TaxPolicy.apply(value), decimals: decimals)} تومان / ${range.example.unitName(range.basis)}')),
+      if (widget.onChart != null)
+        IconButton(
+            tooltip: 'نمودار پیشنهاد نمایندهٔ $label',
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 32),
+            icon: const Icon(Icons.show_chart, size: 19),
+            onPressed: () => widget.onChart!(_closestOffer(range, value))),
+    ]);
+  }
+
   void select(String? value) {
     for (final c in fields.values) {
       c.dispose();
@@ -300,8 +332,7 @@ class _RangePageState extends State<RangePage> {
             basis: basis,
             city: city,
             nowMs: at.millisecondsSinceEpoch,
-            windowMs: windowMsFor(windowDays),
-            timeout: widget.taskTimeout * 6);
+            windowMs: windowMsFor(windowDays));
         if (!mounted || token != generation) return;
         answer = session.answerFromWorker(message['answer'] as RangeAnswer,
             family: family!,
@@ -310,7 +341,6 @@ class _RangePageState extends State<RangePage> {
             city: city,
             windowDays: windowDays);
       } catch (workerFailure) {
-        if (workerFailure is TimeoutException) rethrow;
         AppLogger.instance.capture(workerFailure, StackTrace.current,
             section: 'range_worker');
         worker.dispose();
@@ -321,8 +351,7 @@ class _RangePageState extends State<RangePage> {
             basis: basis,
             city: city,
             at: at,
-            windowDays: windowDays,
-            timeout: widget.taskTimeout * 6);
+            windowDays: windowDays);
       }
       if (!mounted || token != generation) return;
       setState(() {
@@ -334,14 +363,6 @@ class _RangePageState extends State<RangePage> {
         processed = answer.keptRows;
         totalRows = answer.inputRows;
       });
-    } on TimeoutException {
-      if (mounted && token == generation) {
-        setState(() {
-          calculating = false;
-          error = 'محاسبه بیش از حد طول کشید؛ داده حذف نشده است. '
-              'دوباره تأیید کنید یا مشخصات را محدودتر کنید.';
-        });
-      }
     } catch (failure, stack) {
       AppLogger.instance.capture(failure, stack, section: 'range');
       if (mounted && token == generation) {
@@ -565,12 +586,11 @@ class _RangePageState extends State<RangePage> {
                                   color: teal)),
                           // The product's three indicators, each taken from
                           // this product's own rows only.
-                          Text(
-                              'میانگین: ${fmt(TaxPolicy.apply(entry.range.mean))} تومان / ${entry.range.example.unitName(entry.range.basis)}'),
-                          Text(
-                              'بالاترین: ${fmt(TaxPolicy.apply(entry.range.maximum), decimals: 2)} تومان / ${entry.range.example.unitName(entry.range.basis)}'),
-                          Text(
-                              'پایین‌ترین: ${fmt(TaxPolicy.apply(entry.range.minimum), decimals: 2)} تومان / ${entry.range.example.unitName(entry.range.basis)}'),
+                          _rangeMetric(entry.range, 'میانگین', entry.range.mean),
+                          _rangeMetric(
+                              entry.range, 'بالاترین', entry.range.maximum),
+                          _rangeMetric(
+                              entry.range, 'پایین‌ترین', entry.range.minimum),
                           ExpansionTile(
                               title: Text(
                                   'محاسبه هزینه • ${entry.range.example.unitName(entry.range.basis)}'),

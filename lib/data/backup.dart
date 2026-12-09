@@ -11,7 +11,6 @@ import 'source_finder_io.dart';
 import 'sources.dart';
 import 'store.dart';
 
-const backupMaxBytes = 512 * 1024 * 1024;
 const _tables = ['latest', 'history', 'settings', 'sync'];
 const _channel = MethodChannel('ir.ironpin/storage');
 
@@ -69,17 +68,13 @@ class MarketBackup {
   }
 
   Future<void> write(File file) async {
-    var checksum = 2166136261, bytes = 0;
+    var checksum = 2166136261;
     final counts = {for (final t in _tables) t: 0};
     final sink = file.openWrite(encoding: utf8);
     Future<void> emit(List<Map<String, Object?>> records) async {
       final encoded =
           await compute(_encodeChunk, {'rows': records, 'checksum': checksum});
       checksum = encoded['checksum'] as int;
-      bytes += encoded['bytes'] as int;
-      if (bytes > backupMaxBytes) {
-        throw const FormatException('بکاپ از سقف ۵۱۲ مگابایت بزرگ‌تر است.');
-      }
       sink.write(encoded['text']);
       await sink.flush();
     }
@@ -114,10 +109,6 @@ class MarketBackup {
               for (final row in rows) {'table': table, 'row': row}
             ]);
             counts[table] = counts[table]! + rows.length;
-            if (counts.values.fold<int>(0, (a, b) => a + b) > 1000000) {
-              throw const FormatException(
-                  'تعداد رکوردهای بکاپ بیش از حد مجاز است.');
-            }
             after = rows.last[key];
           }
         }
@@ -176,9 +167,6 @@ class MarketBackup {
   }
 
   Future<BackupResult> merge(File file, {bool restoreSettings = false}) async {
-    if (await file.length() > backupMaxBytes) {
-      throw const FormatException('بکاپ از سقف ۵۱۲ مگابایت بزرگ‌تر است.');
-    }
     // What the file says it holds, read before anything is written — the
     // result must be able to name a rowless file even when its rows (there
     // are none) add nothing.
@@ -252,10 +240,6 @@ class MarketBackup {
           final table = record['table'] as String;
           final row = Map<String, Object?>.from(record['row'] as Map);
           seen[table] = seen[table]! + 1;
-          if (seen.values.fold<int>(0, (a, b) => a + b) > 1000000) {
-            throw const FormatException(
-                'تعداد رکوردهای بکاپ بیش از حد مجاز است.');
-          }
           switch (table) {
             case 'history':
               row.remove('seq');
@@ -489,11 +473,7 @@ Map<String, Object> _encodeChunk(Map<String, Object> input) {
     text.writeln(line);
   }
   final value = text.toString();
-  return {
-    'text': value,
-    'checksum': checksum,
-    'bytes': utf8.encode(value).length
-  };
+  return {'text': value, 'checksum': checksum};
 }
 
 Map<String, Object> _parseChunk(Map<String, Object> input) {
@@ -666,16 +646,12 @@ void _validateRecord(Map<String, dynamic> record) {
   }
 }
 
-// Bound raw lines before decoding, including corrupt files without newlines.
+// The total backup stream is intentionally uncapped. Bound each raw line before
+// decoding, including corrupt files without newlines, to protect device memory.
 Stream<String> _boundedLines(File file) async* {
   var builder = BytesBuilder(copy: false);
-  var total = 0;
   await for (final raw in file.openRead()) {
     final chunk = raw is Uint8List ? raw : Uint8List.fromList(raw);
-    total += chunk.length;
-    if (total > backupMaxBytes) {
-      throw const FormatException('فایل بکاپ بیش از حد بزرگ است.');
-    }
     var start = 0;
     for (var i = 0; i < chunk.length; i++) {
       if (chunk[i] != 10) continue;
