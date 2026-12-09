@@ -14,6 +14,7 @@ import 'ui/chart_page.dart';
 import 'ui/calculator_page.dart';
 import 'ui/info_page.dart';
 import 'ui/range_page.dart';
+import 'ui/quick_calculator_view.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -154,7 +155,7 @@ class _MarketHomeState extends State<MarketHome> with WidgetsBindingObserver {
   int tab = 0;
   String? chartId;
   Quote? chartQuote;
-  final List<Widget?> _pages = List.filled(5, null);
+  final List<Widget?> _pages = List.filled(6, null);
   bool _retentionOpen = false;
   String? _observedMonth;
   Future<void> _checkRetention() async {
@@ -250,6 +251,7 @@ class _MarketHomeState extends State<MarketHome> with WidgetsBindingObserver {
                     tab = 1;
                   })),
           3 => CalculatorPage(city: c.selectedCity),
+          4 => const QuickCalculatorView(),
           _ => InfoPage(c: c),
         };
         return Scaffold(
@@ -392,6 +394,10 @@ class _MarketHomeState extends State<MarketHome> with WidgetsBindingObserver {
                     icon: Icon(Icons.calculate_outlined),
                     selectedIcon: Icon(Icons.calculate),
                     label: 'ماشین حساب'),
+                NavigationDestination(
+                    icon: Icon(Icons.scale_outlined),
+                    selectedIcon: Icon(Icons.scale),
+                    label: 'حساب سریع'),
                 NavigationDestination(
                     icon: Icon(Icons.info_outline),
                     selectedIcon: Icon(Icons.info),

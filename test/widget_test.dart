@@ -38,7 +38,7 @@ void main() {
     c.dispose();
     await c.store.close();
   });
-  testWidgets('RTL app has all five working tabs and truthful empty state',
+  testWidgets('RTL app has all six working tabs and truthful empty state',
       (t) async {
     t.view.physicalSize = const Size(390, 844);
     t.view.devicePixelRatio = 1;
@@ -52,6 +52,7 @@ void main() {
     expect(find.text('نمودار'), findsOneWidget);
     expect(find.text('رنج‌گیری'), findsOneWidget);
     expect(find.text('ماشین حساب'), findsOneWidget);
+    expect(find.text('حساب سریع'), findsOneWidget);
     expect(find.text('اطلاعات'), findsOneWidget);
     expect(find.text('هنوز قیمتی دریافت نشده'), findsOneWidget);
     final element = t.element(find.byType(NavigationBar));
@@ -62,6 +63,16 @@ void main() {
     await t.tap(find.text('ماشین حساب'));
     await t.pumpAndSettle();
     expect(find.text('ماشین حساب و تبدیل واحد'), findsOneWidget);
+    await t.tap(find.text('حساب سریع'));
+    await t.pumpAndSettle();
+    final quickWeight = find.textContaining('وزن این ردیف: ۳۱٫۴۰۰ کیلوگرم');
+    await t.scrollUntilVisible(quickWeight, 400,
+        scrollable: find.byType(Scrollable).first);
+    expect(quickWeight, findsOneWidget);
+    final quickSummary = find.text('جدول مقادیر و جمع سفارش');
+    await t.scrollUntilVisible(quickSummary, 400,
+        scrollable: find.byType(Scrollable).first);
+    expect(quickSummary, findsOneWidget);
     await t.tap(find.text('اطلاعات'));
     await t.pumpAndSettle();
     expect(find.text('اطلاعات و منابع'), findsOneWidget);

@@ -616,6 +616,20 @@ class OrderCostResult {
 }
 
 class ProductConverter {
+  /// Theoretical mass of a right-triangular steel gusset; dimensions are mm.
+  static double triangularPlateKg({
+    required double baseMm,
+    required double heightMm,
+    required double thicknessMm,
+    double density = 7850,
+  }) {
+    if ([baseMm, heightMm, thicknessMm, density].any(
+            (v) => !v.isFinite || v <= 0)) {
+      throw const FormatException('ابعاد لچکی و چگالی باید مثبت باشند.');
+    }
+    return baseMm * heightMm * thicknessMm * density / 2e9;
+  }
+
   static String unitLabel(ConverterProductSpec spec, String unit) => switch (unit) {
         'm' => 'متر',
         'm2' => 'مترمربع',
