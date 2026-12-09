@@ -464,9 +464,9 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
           ] else if (error != null)
             infoBox('ورودی نامعتبر', error, color: Colors.red),
           const Divider(height: 28),
-          Row(children: [
-            const Expanded(child: Text('عملیات و خدمات همین قلم', style: TextStyle(fontWeight: FontWeight.bold))),
-            const Icon(Icons.build_outlined, size: 18, color: muted),
+          const Row(children: [
+            Expanded(child: Text('عملیات و خدمات همین قلم', style: TextStyle(fontWeight: FontWeight.bold))),
+            Icon(Icons.build_outlined, size: 18, color: muted),
           ]),
           const SizedBox(height: 7),
           Wrap(spacing: 6, runSpacing: 2, children: [

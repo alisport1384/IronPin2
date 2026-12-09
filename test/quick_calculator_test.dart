@@ -36,7 +36,7 @@ void main() {
         inputUnit: 'piece',
         inputValue: 1,
       );
-      final expected = math.pi * 16 * 16 / 4 * 6 * 7850 / 1e6;
+      const expected = math.pi * 16 * 16 / 4 * 6 * 7850 / 1e6;
       expect(result.totalKg, closeTo(expected, 1e-8));
       expect(result.totalKg, closeTo(9.47, 0.02));
     });
