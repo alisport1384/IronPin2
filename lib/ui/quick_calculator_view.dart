@@ -69,7 +69,7 @@ class _QuickItemDraft {
 
   String? _preferredPresetId(List<MarketPresetItem> items) {
     final preferred = switch (productId) {
-      'angle' => '3',
+      'angle' => '30x30x3',
       'channel' => '12',
       'rhs' => '40x40',
       'rebar' => '16',
@@ -105,10 +105,10 @@ class _QuickItemDraft {
     dimensionUnits['threadLengthCm'] = 'cm';
     threadLength.text = '۰';
     final group = presetGroup;
-    useTable =
-        const {'angle', 'channel', 'rhs', 'stud', 'beam'}.contains(productId) &&
-            group != null &&
-            group.lightItems.isNotEmpty;
+    useTable = const {'angle', 'channel', 'rebar', 'stud', 'beam'}
+            .contains(productId) &&
+        group != null &&
+        group.lightItems.isNotEmpty;
     heavy = false;
     presetId = _preferredPresetId(group?.lightItems ?? const []);
     if (productId == 'rebar' || productId == 'ghameh') {

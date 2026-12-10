@@ -78,7 +78,9 @@ void main() {
       );
     });
 
-    test('beam preset supports standard and lighter table weights', () {
+    test(
+        'beam preset mirrors Excel IPE theory and separates sampled market data',
+        () {
       final group = marketPresetGroups['beam']!;
       final standard = group.lightItems.firstWhere((p) => p.id == '14');
       final lighter = group.heavyItems.firstWhere((p) => p.id == '14');
@@ -98,15 +100,39 @@ void main() {
         inputValue: 1,
         overrideKgPerMetre: lighter.kgPerMetre,
       );
-      expect(standardResult.totalKg, closeTo(155, 1e-8));
-      expect(lighterResult.totalKg, closeTo(140, 1e-8));
+      expect(standard.kgPerMetre, closeTo(12.9, 1e-12));
+      expect(standardResult.totalKg, closeTo(154.8, 1e-8));
+      expect(lighterResult.totalKg, closeTo(130, 1e-8));
+    });
+
+    test(
+        'Excel-derived rebar, angle and stud references match their source rows',
+        () {
+      final rebar16 = marketPresetGroups['rebar']!
+          .lightItems
+          .firstWhere((p) => p.id == '16');
+      expect(rebar16.kgPerMetre, closeTo(1.58, 1e-12));
+      expect(rebar16.kgPerPiece, closeTo(18.95, 1e-12));
+      expect(marketPresetGroups['rebar']!.lightItems, hasLength(14));
+
+      final angle30 = marketPresetGroups['angle']!
+          .lightItems
+          .firstWhere((p) => p.id == '30x30x3');
+      expect(angle30.kgPerMetre, closeTo(1.342, 1e-12));
+      expect(marketPresetGroups['angle']!.lightItems, hasLength(38));
+
+      final stud = marketPresetGroups['stud']!
+          .lightItems
+          .firstWhere((p) => p.id == '19x120');
+      expect(stud.kgPerPiece, closeTo(0.3, 1e-12));
+      expect(marketPresetGroups['stud']!.lightItems, hasLength(11));
     });
 
     test('angle and channel preset estimates use explicit table kg per metre',
         () {
       final angle3 = marketPresetGroups['angle']!
           .lightItems
-          .firstWhere((p) => p.id == '3');
+          .firstWhere((p) => p.id == '30x30x3');
       final angle = ProductConverter.convert(
         productId: 'angle',
         fields: {'pieceLengthM': 6, 'piecesPerBundle': 1},
@@ -115,9 +141,10 @@ void main() {
         inputValue: 25,
         overrideKgPerMetre: angle3.kgPerMetre,
       );
-      expect(angle.totalKg, closeTo(210, 1e-8));
-      // The user's 25-piece / 180 kg example is not the same as this catalog row;
-      // do not silently use it as a universal calibration.
+      expect(angle.totalKg, closeTo(25 * 6 * 1.342, 1e-8));
+      // Excel's geometric row L30x30x3 is 1.342 kg/m; it does not imply
+      // all items called "angle 3" have one universal market weight.
+      expect(angle.totalKg, closeTo(201.3, 1e-8));
       expect(angle.totalKg, isNot(180));
 
       final channel12 = marketPresetGroups['channel']!

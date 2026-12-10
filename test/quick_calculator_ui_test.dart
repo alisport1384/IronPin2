@@ -28,7 +28,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('IPE beam table switches between standard and light weights',
+  testWidgets('IPE beam table switches between Excel theory and market sample',
       (tester) async {
     await tester.pumpWidget(const MaterialApp(
       home: Scaffold(body: QuickCalculatorView()),
@@ -39,10 +39,10 @@ void main() {
     await tester.tap(find.text('تیرآهن IPE').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('وزن این ردیف: ۱۵۵٫۰۰۰ کیلوگرم'), findsOneWidget);
-    await tester.tap(find.text('سبک متفرقه (~۸٪ سبک‌تر)'));
+    expect(find.text('وزن این ردیف: ۱۵۴٫۸۰۰ کیلوگرم'), findsOneWidget);
+    await tester.tap(find.text('نمونه بازار (غیرهمسان)'));
     await tester.pumpAndSettle();
-    expect(find.text('وزن این ردیف: ۱۴۰٫۰۰۰ کیلوگرم'), findsOneWidget);
+    expect(find.text('وزن این ردیف: ۱۳۰٫۰۰۰ کیلوگرم'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
