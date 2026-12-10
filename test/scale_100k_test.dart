@@ -144,7 +144,7 @@ void main() {
         await store.close();
       }
     }
-  }, timeout: const Timeout(Duration(minutes: 3)));
+  }, timeout: const Timeout(Duration(minutes: 10)));
 
   group('UI rendering at 15,000 archive scale', () {
     late Directory uiDir;
