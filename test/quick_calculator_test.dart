@@ -41,8 +41,71 @@ void main() {
       expect(result.totalKg, closeTo(9.47, 0.02));
     });
 
-    test('angle and channel preset estimates use explicit table kg per metre', () {
-      final angle3 = marketPresetGroups['angle']!.lightItems
+    test('length units normalize correctly for mm, cm and m input', () {
+      expect(
+        ProductConverter.convertLengthUnit(15, fromUnit: 'cm', toUnit: 'mm'),
+        150,
+      );
+      expect(
+        ProductConverter.convertLengthUnit(150, fromUnit: 'cm', toUnit: 'm'),
+        closeTo(1.5, 1e-12),
+      );
+      expect(
+        ProductConverter.convertLengthUnit(1500, fromUnit: 'mm', toUnit: 'm'),
+        closeTo(1.5, 1e-12),
+      );
+    });
+
+    test('15 cm M16 coarse cut-thread estimates about 67 grams removed', () {
+      final lossKg = ProductConverter.metricThreadRemovalKg(
+        nominalDiameterMm: 16,
+        threadLengthMm: 150,
+      );
+      expect(lossKg * 1000, closeTo(67.05, 0.02));
+      expect(
+        ProductConverter.metricThreadRemovalKg(
+          nominalDiameterMm: 16,
+          threadLengthMm: 0,
+        ),
+        0,
+      );
+      expect(
+        () => ProductConverter.metricThreadRemovalKg(
+          nominalDiameterMm: 16,
+          threadLengthMm: -1,
+        ),
+        throwsFormatException,
+      );
+    });
+
+    test('beam preset supports standard and lighter table weights', () {
+      final group = marketPresetGroups['beam']!;
+      final standard = group.lightItems.firstWhere((p) => p.id == '14');
+      final lighter = group.heavyItems.firstWhere((p) => p.id == '14');
+      final standardResult = ProductConverter.convert(
+        productId: 'beam',
+        fields: {'kgPerMetre': 1, 'pieceLengthM': 12, 'piecesPerBundle': 1},
+        density: 7850,
+        inputUnit: 'piece',
+        inputValue: 1,
+        overrideKgPerMetre: standard.kgPerMetre,
+      );
+      final lighterResult = ProductConverter.convert(
+        productId: 'beam',
+        fields: {'kgPerMetre': 1, 'pieceLengthM': 12, 'piecesPerBundle': 1},
+        density: 7850,
+        inputUnit: 'piece',
+        inputValue: 1,
+        overrideKgPerMetre: lighter.kgPerMetre,
+      );
+      expect(standardResult.totalKg, closeTo(155, 1e-8));
+      expect(lighterResult.totalKg, closeTo(140, 1e-8));
+    });
+
+    test('angle and channel preset estimates use explicit table kg per metre',
+        () {
+      final angle3 = marketPresetGroups['angle']!
+          .lightItems
           .firstWhere((p) => p.id == '3');
       final angle = ProductConverter.convert(
         productId: 'angle',
@@ -57,7 +120,8 @@ void main() {
       // do not silently use it as a universal calibration.
       expect(angle.totalKg, isNot(180));
 
-      final channel12 = marketPresetGroups['channel']!.lightItems
+      final channel12 = marketPresetGroups['channel']!
+          .lightItems
           .firstWhere((p) => p.id == '12');
       final channel = ProductConverter.convert(
         productId: 'channel',
@@ -72,13 +136,27 @@ void main() {
       expect(channel.totalKg, isNot(closeTo(14.8, 0.01)));
     });
 
-    test('triangular gusset uses half-area volume and rejects bad dimensions', () {
+    test('triangular gusset equals rectangular sheet calculation divided by 2',
+        () {
+      final sheet = ProductConverter.convert(
+        productId: 'cut_plate',
+        fields: {
+          'thicknessMm': 10,
+          'widthMm': 300,
+          'lengthMm': 200,
+          'piecesPerBundle': 1,
+        },
+        density: 7850,
+        inputUnit: 'piece',
+        inputValue: 1,
+      );
       final kg = ProductConverter.triangularPlateKg(
         baseMm: 300,
         heightMm: 200,
         thicknessMm: 10,
       );
-      expect(kg, closeTo(2.355, 1e-9));
+      expect(sheet.kgPerPiece / 2, closeTo(2.355, 1e-9));
+      expect(kg, closeTo(sheet.kgPerPiece / 2, 1e-9));
       expect(
         () => ProductConverter.triangularPlateKg(
             baseMm: 300, heightMm: 0, thicknessMm: 10),
@@ -86,7 +164,8 @@ void main() {
       );
     });
 
-    test('service costs are counted at the entered manual operation quantity', () {
+    test('service costs are counted at the entered manual operation quantity',
+        () {
       final conversion = ProductConverter.convert(
         productId: 'rebar',
         fields: {
@@ -113,8 +192,8 @@ void main() {
       );
       expect(result.serviceLines.single.effectiveQuantity, 30);
       expect(result.servicesTotal, 36000);
-      expect(result.grandTotal,
-          closeTo(conversion.totalKg * 1000 + 36000, 1e-8));
+      expect(
+          result.grandTotal, closeTo(conversion.totalKg * 1000 + 36000, 1e-8));
     });
   });
 }

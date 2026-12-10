@@ -202,8 +202,8 @@ const marketPresetGroups = <String, MarketPresetGroup>{
   ),
   'beam': MarketPresetGroup(
     productId: 'beam',
-    variantLabel: 'نوع تیرآهن (۱۲ متری)',
-    lightLabel: 'استاندارد IPE (اشتال)',
+    variantLabel: 'جدول تیرآهن IPE (شاخهٔ ۱۲ متری)',
+    lightLabel: 'سنگین / استاندارد IPE (اشتال)',
     heavyLabel: 'سبک متفرقه (~۸٪ سبک‌تر)',
     lightHeavyReason:
         'تیرآهن IPE با یک سایز ممکن است در کارخانه‌های مختلف با وزن اشتال کامل (سنگین/ذوب‌آهن) یا کمی سبک‌تر (متفرقه/اقتصادی) تولید شود. برای تطبیق با باسکول می‌توانید وزن هر متر را دستی هم اصلاح کنید.',

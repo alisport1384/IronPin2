@@ -75,9 +75,12 @@ const converterProducts = <ConverterProductSpec>[
     supportsCutCount: true,
     fields: [
       ConverterField('thicknessMm', 'ضخامت ورق (میلی‌متر)', 2),
-      ConverterField('widthMm', 'عرض شیت فابریک (میلی‌متر؛ مثلاً ۱۲۵۰ یا ۱۰۰۰)', 1250),
-      ConverterField('pieceLengthM', 'طول هر برگ / شیت (متر؛ مثلاً ۲٫۵ یا ۲)', 2.5),
-      ConverterField('coatGsm', 'جرم پوشش دو رو (گرم بر مترمربع؛ صفر = بدون پوشش)', 0,
+      ConverterField(
+          'widthMm', 'عرض شیت فابریک (میلی‌متر؛ مثلاً ۱۲۵۰ یا ۱۰۰۰)', 1250),
+      ConverterField(
+          'pieceLengthM', 'طول هر برگ / شیت (متر؛ مثلاً ۲٫۵ یا ۲)', 2.5),
+      ConverterField(
+          'coatGsm', 'جرم پوشش دو رو (گرم بر مترمربع؛ صفر = بدون پوشش)', 0,
           allowZero: true),
       ConverterField('piecesPerBundle', 'تعداد برگ در هر بسته / پالت', 20),
     ],
@@ -137,7 +140,8 @@ const converterProducts = <ConverterProductSpec>[
       ConverterField('pieceLengthM', 'طول هر شاخه (متر؛ معمولاً ۶)', 6),
       ConverterField('piecesPerBundle', 'تعداد شاخه در هر بسته / دسته', 10),
     ],
-    note: 'از قطر خارجی واقعی (OD) و ضخامت استفاده کنید؛ نمره اینچی به‌تنهایی قطر خارجی نیست.',
+    note:
+        'از قطر خارجی واقعی (OD) و ضخامت استفاده کنید؛ نمره اینچی به‌تنهایی قطر خارجی نیست.',
   ),
   ConverterProductSpec(
     id: 'flat',
@@ -214,7 +218,8 @@ const converterProducts = <ConverterProductSpec>[
       ConverterField('pieceLengthM', 'طول هر شاخه (متر؛ معمولاً ۱۲)', 12),
       ConverterField('piecesPerBundle', 'تعداد شاخه در هر بندیل / دسته', 6),
     ],
-    note: 'محاسبه هندسی بدون شعاع ریشه؛ برای تطبیق دقیق با کارخانه، گزینه «بر مبنای وزن هر متر کاتالوگ» را انتخاب کنید.',
+    note:
+        'محاسبه هندسی بدون شعاع ریشه؛ برای تطبیق دقیق با کارخانه، گزینه «بر مبنای وزن هر متر کاتالوگ» را انتخاب کنید.',
   ),
   ConverterProductSpec(
     id: 'beam',
@@ -263,11 +268,13 @@ const converterProducts = <ConverterProductSpec>[
     usesDensity: false,
     supportsCutCount: true,
     fields: [
-      ConverterField('kgPerMetre', 'وزن هر متر از جدول سازنده (کیلوگرم بر متر)', 18.8),
+      ConverterField(
+          'kgPerMetre', 'وزن هر متر از جدول سازنده (کیلوگرم بر متر)', 18.8),
       ConverterField('pieceLengthM', 'طول هر شاخه (متر؛ معمولاً ۱۲)', 12),
       ConverterField('piecesPerBundle', 'تعداد شاخه در هر بندیل / دسته', 6),
     ],
-    note: 'دقیق‌ترین روش برای تیرآهن IPE/IPN/HEA/HEB، ناودانی UPN یا مقاطع خاص Z/C.',
+    note:
+        'دقیق‌ترین روش برای تیرآهن IPE/IPN/HEA/HEB، ناودانی UPN یا مقاطع خاص Z/C.',
   ),
   ConverterProductSpec(
     id: 'tee',
@@ -318,7 +325,8 @@ const converterProducts = <ConverterProductSpec>[
     usesDensity: true,
     supportsCutCount: true,
     fields: [
-      ConverterField('flatToFlatMm', 'فاصله دو وجه موازی آچارخور (میلی‌متر)', 30),
+      ConverterField(
+          'flatToFlatMm', 'فاصله دو وجه موازی آچارخور (میلی‌متر)', 30),
       ConverterField('pieceLengthM', 'طول هر شاخه (متر)', 6),
       ConverterField('piecesPerBundle', 'تعداد شاخه در هر دسته', 10),
     ],
@@ -355,8 +363,10 @@ const converterProducts = <ConverterProductSpec>[
       ConverterField('panelLengthM', 'طول پنل (متر)', 3),
       ConverterField('dxMm', 'قطر سیم طولی (میلی‌متر)', 6),
       ConverterField('dyMm', 'قطر سیم عرضی (میلی‌متر)', 6),
-      ConverterField('nx', 'تعداد سیم‌های طولی در عرض پنل', 11, integerOnly: true),
-      ConverterField('ny', 'تعداد سیم‌های عرضی در طول پنل', 16, integerOnly: true),
+      ConverterField('nx', 'تعداد سیم‌های طولی در عرض پنل', 11,
+          integerOnly: true),
+      ConverterField('ny', 'تعداد سیم‌های عرضی در طول پنل', 16,
+          integerOnly: true),
       ConverterField('piecesPerBundle', 'تعداد پنل در هر بسته', 10),
     ],
     note: 'تبدیل بین تعداد پنل، مترمربع، کیلوگرم، تن و بسته.',
@@ -392,7 +402,8 @@ const converterProducts = <ConverterProductSpec>[
       ConverterField('lengthMm', 'طول قطعه (میلی‌متر)', 300),
       ConverterField('piecesPerBundle', 'تعداد عدد در هر بسته / پالت', 10),
     ],
-    note: 'وزن هر عدد = طول × عرض × ضخامت × چگالی جنس؛ مناسب پلیت، بیس‌پلیت، لچکی و قطعات برش‌خورده با واحد عدد.',
+    note:
+        'وزن هر عدد = طول × عرض × ضخامت × چگالی جنس؛ مناسب پلیت، بیس‌پلیت، لچکی و قطعات برش‌خورده با واحد عدد.',
   ),
   ConverterProductSpec(
     id: 'unit_item',
@@ -407,7 +418,8 @@ const converterProducts = <ConverterProductSpec>[
       ConverterField('kgPerPiece', 'وزن هر یک عدد (کیلوگرم)', 2.5),
       ConverterField('piecesPerBundle', 'تعداد عدد در هر بسته / کارتن', 10),
     ],
-    note: 'مناسب فلنج، زانویی، سه‌راهی، پیچ و مهره، بولت و هر کالایی که بر مبنای تعداد عدد و وزن واحد قیمت‌گذاری یا معامله می‌شود.',
+    note:
+        'مناسب فلنج، زانویی، سه‌راهی، پیچ و مهره، بولت و هر کالایی که بر مبنای تعداد عدد و وزن واحد قیمت‌گذاری یا معامله می‌شود.',
   ),
   ConverterProductSpec(
     id: 'mesh_area',
@@ -419,8 +431,10 @@ const converterProducts = <ConverterProductSpec>[
     hasArea: true,
     usesDensity: false,
     fields: [
-      ConverterField('kgPerM2', 'وزن یک مترمربع توری (کیلوگرم بر مترمربع)', 2.0),
-      ConverterField('areaPerPieceM2', 'مساحت هر برگ یا رول (مترمربع؛ مثلاً ۲ یا ۱۰)', 2.0),
+      ConverterField(
+          'kgPerM2', 'وزن یک مترمربع توری (کیلوگرم بر مترمربع)', 2.0),
+      ConverterField('areaPerPieceM2',
+          'مساحت هر برگ یا رول (مترمربع؛ مثلاً ۲ یا ۱۰)', 2.0),
       ConverterField('piecesPerBundle', 'تعداد برگ / رول در هر بسته', 10),
     ],
     note:
@@ -455,8 +469,10 @@ const converterProducts = <ConverterProductSpec>[
     supportsCutCount: true,
     fields: [
       ConverterField('thicknessMm', 'ضخامت ورق وال‌پست (میلی‌متر؛ مثلاً ۲)', 2),
-      ConverterField('widthMm', 'عرض بازشده ورق یا مجموع بال و جان (میلی‌متر؛ مثلاً ۲۵۰)', 250),
-      ConverterField('pieceLengthM', 'طول هر شاخه / قطعه (متر؛ معمولاً ۳ یا ۶)', 3),
+      ConverterField('widthMm',
+          'عرض بازشده ورق یا مجموع بال و جان (میلی‌متر؛ مثلاً ۲۵۰)', 250),
+      ConverterField(
+          'pieceLengthM', 'طول هر شاخه / قطعه (متر؛ معمولاً ۳ یا ۶)', 3),
       ConverterField('piecesPerBundle', 'تعداد شاخه در هر بسته', 10),
     ],
     note:
@@ -473,11 +489,15 @@ const converterProducts = <ConverterProductSpec>[
     usesDensity: true,
     supportsCutCount: true,
     fields: [
-      ConverterField('thicknessMm', 'ضخامت ورق آبرو (میلی‌متر؛ مثلاً ۱ یا ۱٫۵)', 1),
-      ConverterField('widthMm', 'عرض برش ورق پیش از خم (میلی‌متر؛ مثلاً ۴۱۰ یا ۵۰۰)', 500),
-      ConverterField('coatGsm', 'جرم پوشش گالوانیزه (گرم بر مترمربع؛ صفر = بدون پوشش جدا)', 0,
+      ConverterField(
+          'thicknessMm', 'ضخامت ورق آبرو (میلی‌متر؛ مثلاً ۱ یا ۱٫۵)', 1),
+      ConverterField(
+          'widthMm', 'عرض برش ورق پیش از خم (میلی‌متر؛ مثلاً ۴۱۰ یا ۵۰۰)', 500),
+      ConverterField('coatGsm',
+          'جرم پوشش گالوانیزه (گرم بر مترمربع؛ صفر = بدون پوشش جدا)', 0,
           allowZero: true),
-      ConverterField('pieceLengthM', 'طول هر شاخه آبرو (متر؛ معمولاً ۶ یا ۳)', 6),
+      ConverterField(
+          'pieceLengthM', 'طول هر شاخه آبرو (متر؛ معمولاً ۶ یا ۳)', 6),
       ConverterField('piecesPerBundle', 'تعداد شاخه در هر بسته', 10),
     ],
     note:
@@ -486,7 +506,8 @@ const converterProducts = <ConverterProductSpec>[
   ConverterProductSpec(
     id: 'ghameh',
     title: 'قامه / بولت عصایی / انکر خم‌دار (با رزوه و مهره)',
-    subtitle: 'قطر میلگرد، طول بازشده، جرم متعلقات (مهره و واشر) و تبدیل متر ↔ عدد',
+    subtitle:
+        'قطر میلگرد، طول بازشده، جرم متعلقات (مهره و واشر) و تبدیل متر ↔ عدد',
     pieceLabel: 'عدد',
     bundleLabel: 'بسته / دسته',
     hasMetres: true,
@@ -494,9 +515,12 @@ const converterProducts = <ConverterProductSpec>[
     usesDensity: true,
     supportsCutCount: false,
     fields: [
-      ConverterField('diameterMm', 'قطر میلگرد قامه / بولت (میلی‌متر؛ مثلاً ۱۶ یا ۱۸)', 16),
-      ConverterField('pieceLengthM', 'طول بازشده هر عدد روی محور خم (متر؛ مثلاً ۰٫۶)', 0.6),
-      ConverterField('accessoriesKg', 'جرم مهره و واشر هر عدد (کیلوگرم؛ صفر = بدون مهره)', 0,
+      ConverterField('diameterMm',
+          'قطر میلگرد قامه / بولت (میلی‌متر؛ مثلاً ۱۶ یا ۱۸)', 16),
+      ConverterField('pieceLengthM',
+          'طول بازشده هر عدد روی محور خم (متر؛ مثلاً ۰٫۶)', 0.6),
+      ConverterField('accessoriesKg',
+          'جرم مهره و واشر هر عدد (کیلوگرم؛ صفر = بدون مهره)', 0,
           allowZero: true),
       ConverterField('piecesPerBundle', 'تعداد عدد در هر بسته', 25),
     ],
@@ -546,7 +570,9 @@ class ProductConversionResult {
 
   /// Breaks total pieces into whole bundles + remaining pieces.
   ({int wholeBundles, double remainingPieces}) get bundleBreakdown {
-    if (piecesPerBundle <= 0) return (wholeBundles: 0, remainingPieces: totalPieces);
+    if (piecesPerBundle <= 0) {
+      return (wholeBundles: 0, remainingPieces: totalPieces);
+    }
     final whole = (totalPieces + 1e-9) ~/ piecesPerBundle;
     final rem = math.max(0.0, totalPieces - whole * piecesPerBundle);
     return (wholeBundles: whole, remainingPieces: rem);
@@ -616,21 +642,98 @@ class OrderCostResult {
 }
 
 class ProductConverter {
+  /// Convert a length between the units offered by the quick calculator.
+  static double convertLengthUnit(
+    double value, {
+    required String fromUnit,
+    required String toUnit,
+  }) {
+    const metres = {'mm': 0.001, 'cm': 0.01, 'm': 1.0};
+    final from = metres[fromUnit];
+    final to = metres[toUnit];
+    if (!value.isFinite || value < 0 || from == null || to == null) {
+      throw const FormatException('واحد یا مقدار طول معتبر نیست.');
+    }
+    return value * from / to;
+  }
+
+  /// Approximate material removed by a cut (machined) ISO metric external
+  /// thread. Rolled threads displace material instead and do not use this loss.
+  /// The simple cylinder-to-thread-root model intentionally reports an
+  /// estimate, not a manufacturer's weighed value.
+  static double metricThreadRemovalKg({
+    required double nominalDiameterMm,
+    required double threadLengthMm,
+    double density = 7850,
+  }) {
+    if (!nominalDiameterMm.isFinite ||
+        nominalDiameterMm <= 0 ||
+        !threadLengthMm.isFinite ||
+        threadLengthMm < 0 ||
+        !density.isFinite ||
+        density <= 0) {
+      throw const FormatException('قطر، طول رزوه یا چگالی معتبر نیست.');
+    }
+    if (threadLengthMm == 0) return 0;
+
+    const coarsePitchMm = <int, double>{
+      3: 0.5,
+      4: 0.7,
+      5: 0.8,
+      6: 1,
+      8: 1.25,
+      10: 1.5,
+      12: 1.75,
+      14: 2,
+      16: 2,
+      18: 2.5,
+      20: 2.5,
+      22: 2.5,
+      24: 3,
+      27: 3,
+      30: 3.5,
+      33: 3.5,
+      36: 4,
+      39: 4,
+      42: 4.5,
+      45: 4.5,
+      48: 5,
+      52: 5,
+      56: 5.5,
+      60: 5.5,
+      64: 6,
+    };
+    final nominalSize = nominalDiameterMm.round();
+    final pitch = coarsePitchMm[nominalSize] ?? nominalDiameterMm * 0.15;
+    final rootDiameterMm = nominalDiameterMm - 1.226869 * pitch;
+    if (rootDiameterMm <= 0) {
+      throw const FormatException('گام رزوه برای قطر انتخابی مناسب نیست.');
+    }
+    final removedAreaMm2 = math.pi /
+        4.0 *
+        (nominalDiameterMm * nominalDiameterMm -
+            rootDiameterMm * rootDiameterMm);
+    return removedAreaMm2 * threadLengthMm * density / 1e9;
+  }
+
   /// Theoretical mass of a right-triangular steel gusset; dimensions are mm.
+  /// This is the same as a rectangular sheet with those dimensions divided by 2.
   static double triangularPlateKg({
     required double baseMm,
     required double heightMm,
     required double thicknessMm,
     double density = 7850,
   }) {
-    if ([baseMm, heightMm, thicknessMm, density].any(
-            (v) => !v.isFinite || v <= 0)) {
+    if ([baseMm, heightMm, thicknessMm, density]
+        .any((v) => !v.isFinite || v <= 0)) {
       throw const FormatException('ابعاد لچکی و چگالی باید مثبت باشند.');
     }
-    return baseMm * heightMm * thicknessMm * density / 2e9;
+    final rectangularSheetKg = baseMm * heightMm * thicknessMm * density / 1e9;
+    return rectangularSheetKg / 2.0;
   }
 
-  static String unitLabel(ConverterProductSpec spec, String unit) => switch (unit) {
+  static String unitLabel(ConverterProductSpec spec, String unit) =>
+      switch (unit) {
         'm' => 'متر',
         'm2' => 'مترمربع',
         'kg' => 'کیلوگرم',
@@ -643,7 +746,8 @@ class ProductConverter {
         _ => unit,
       };
 
-  static double unitQuantityFromResult(ProductConversionResult res, String unit) =>
+  static double unitQuantityFromResult(
+          ProductConversionResult res, String unit) =>
       switch (unit) {
         'm' => res.totalMetres,
         'm2' => res.totalAreaM2,
@@ -666,7 +770,8 @@ class ProductConverter {
     bool taxIncludesServices = true,
     bool includeWasteInBaseCost = false,
   }) {
-    if (baseUnitPrice != null && (!baseUnitPrice.isFinite || baseUnitPrice < 0)) {
+    if (baseUnitPrice != null &&
+        (!baseUnitPrice.isFinite || baseUnitPrice < 0)) {
       throw const FormatException('قیمت پایه نمی‌تواند منفی باشد.');
     }
     if (!shipping.isFinite || shipping < 0) {
@@ -740,11 +845,14 @@ class ProductConverter {
       taxPercent: taxPercent,
       taxAmount: taxAmount,
       grandTotal: grandTotal,
-      finalPerKg: conversion.totalKg > 0 ? grandTotal / conversion.totalKg : null,
-      finalPerMetre:
-          conversion.totalMetres > 0 ? grandTotal / conversion.totalMetres : null,
-      finalPerPiece:
-          conversion.totalPieces > 0 ? grandTotal / conversion.totalPieces : null,
+      finalPerKg:
+          conversion.totalKg > 0 ? grandTotal / conversion.totalKg : null,
+      finalPerMetre: conversion.totalMetres > 0
+          ? grandTotal / conversion.totalMetres
+          : null,
+      finalPerPiece: conversion.totalPieces > 0
+          ? grandTotal / conversion.totalPieces
+          : null,
     );
   }
 
@@ -773,8 +881,9 @@ class ProductConverter {
     if (spec.usesDensity && (!density.isFinite || density <= 0)) {
       throw const FormatException('چگالی جنس باید مثبت باشد.');
     }
-    final useOverride = (overrideKgPerMetre != null && overrideKgPerMetre > 0) ||
-        (overrideKgPerPiece != null && overrideKgPerPiece > 0);
+    final useOverride =
+        (overrideKgPerMetre != null && overrideKgPerMetre > 0) ||
+            (overrideKgPerPiece != null && overrideKgPerPiece > 0);
     if (!useOverride) {
       for (final f in spec.fields) {
         final v = fields[f.key];
@@ -788,12 +897,14 @@ class ProductConverter {
     } else {
       final pb = fields['piecesPerBundle'];
       if (pb == null || !pb.isFinite || pb <= 0) {
-        throw const FormatException('تعداد در بسته/بندیل باید بزرگ‌تر از صفر باشد.');
+        throw const FormatException(
+            'تعداد در بسته/بندیل باید بزرگ‌تر از صفر باشد.');
       }
       if (spec.hasMetres) {
         final pl = fields['pieceLengthM'];
         if (pl == null || !pl.isFinite || pl <= 0) {
-          throw const FormatException('طول هر شاخه/برگ باید بزرگ‌تر از صفر باشد.');
+          throw const FormatException(
+              'طول هر شاخه/برگ باید بزرگ‌تر از صفر باشد.');
         }
       }
     }
@@ -825,121 +936,138 @@ class ProductConverter {
         double areaMm2 = 0;
         switch (productId) {
           case 'plate':
-          case 'gutter': {
-            final t = f('thicknessMm');
-            final w = f('widthMm');
-            final coat = f('coatGsm');
-            areaMm2 = t * w;
-            areaPerMetre = w / 1000.0;
-            kgPerMetre = areaMm2 * density / 1e6 + areaPerMetre * (coat / 1000.0);
-            break;
-          }
-          case 'wallpost': {
-            final t = f('thicknessMm');
-            final w = f('widthMm');
-            areaMm2 = t * w;
-            areaPerMetre = w / 1000.0;
-            kgPerMetre = areaMm2 * density / 1e6;
-            break;
-          }
+          case 'gutter':
+            {
+              final t = f('thicknessMm');
+              final w = f('widthMm');
+              final coat = f('coatGsm');
+              areaMm2 = t * w;
+              areaPerMetre = w / 1000.0;
+              kgPerMetre =
+                  areaMm2 * density / 1e6 + areaPerMetre * (coat / 1000.0);
+              break;
+            }
+          case 'wallpost':
+            {
+              final t = f('thicknessMm');
+              final w = f('widthMm');
+              areaMm2 = t * w;
+              areaPerMetre = w / 1000.0;
+              kgPerMetre = areaMm2 * density / 1e6;
+              break;
+            }
           case 'rebar':
-          case 'wire': {
-            final d = f('diameterMm');
-            areaMm2 = math.pi * d * d / 4.0;
-            kgPerMetre = areaMm2 * density / 1e6;
-            break;
-          }
-          case 'ghameh': {
-            final d = f('diameterMm');
-            final acc = f('accessoriesKg');
-            areaMm2 = math.pi * d * d / 4.0;
-            final rawKgM = areaMm2 * density / 1e6;
-            kgPerPiece = rawKgM * pieceLengthM + acc;
-            kgPerMetre = kgPerPiece / pieceLengthM;
-            break;
-          }
-          case 'rhs': {
-            final h = f('heightMm');
-            final b = f('widthMm');
-            final t = f('thicknessMm');
-            if (2 * t >= math.min(h, b)) {
-              throw const FormatException('ضخامت قوطی باید کمتر از نصف کمترین ضلع باشد.');
+          case 'wire':
+            {
+              final d = f('diameterMm');
+              areaMm2 = math.pi * d * d / 4.0;
+              kgPerMetre = areaMm2 * density / 1e6;
+              break;
             }
-            areaMm2 = h * b - (h - 2 * t) * (b - 2 * t);
-            kgPerMetre = areaMm2 * density / 1e6;
-            break;
-          }
-          case 'pipe': {
-            final od = f('odMm');
-            final t = f('thicknessMm');
-            if (2 * t >= od) {
-              throw const FormatException('دو برابر ضخامت باید کمتر از قطر خارجی باشد.');
+          case 'ghameh':
+            {
+              final d = f('diameterMm');
+              final acc = f('accessoriesKg');
+              areaMm2 = math.pi * d * d / 4.0;
+              final rawKgM = areaMm2 * density / 1e6;
+              kgPerPiece = rawKgM * pieceLengthM + acc;
+              kgPerMetre = kgPerPiece / pieceLengthM;
+              break;
             }
-            areaMm2 = math.pi * t * (od - t);
-            kgPerMetre = areaMm2 * density / 1e6;
-            break;
-          }
-          case 'flat': {
-            final w = f('widthMm');
-            final t = f('thicknessMm');
-            areaMm2 = w * t;
-            areaPerMetre = w / 1000.0;
-            kgPerMetre = areaMm2 * density / 1e6;
-            break;
-          }
-          case 'angle': {
-            final l1 = f('leg1Mm');
-            final l2 = f('leg2Mm');
-            final t = f('thicknessMm');
-            if (t >= math.min(l1, l2)) {
-              throw const FormatException('ضخامت باید کمتر از طول بال‌ها باشد.');
+          case 'rhs':
+            {
+              final h = f('heightMm');
+              final b = f('widthMm');
+              final t = f('thicknessMm');
+              if (2 * t >= math.min(h, b)) {
+                throw const FormatException(
+                    'ضخامت قوطی باید کمتر از نصف کمترین ضلع باشد.');
+              }
+              areaMm2 = h * b - (h - 2 * t) * (b - 2 * t);
+              kgPerMetre = areaMm2 * density / 1e6;
+              break;
             }
-            areaMm2 = t * (l1 + l2 - t);
-            kgPerMetre = areaMm2 * density / 1e6;
-            break;
-          }
+          case 'pipe':
+            {
+              final od = f('odMm');
+              final t = f('thicknessMm');
+              if (2 * t >= od) {
+                throw const FormatException(
+                    'دو برابر ضخامت باید کمتر از قطر خارجی باشد.');
+              }
+              areaMm2 = math.pi * t * (od - t);
+              kgPerMetre = areaMm2 * density / 1e6;
+              break;
+            }
+          case 'flat':
+            {
+              final w = f('widthMm');
+              final t = f('thicknessMm');
+              areaMm2 = w * t;
+              areaPerMetre = w / 1000.0;
+              kgPerMetre = areaMm2 * density / 1e6;
+              break;
+            }
+          case 'angle':
+            {
+              final l1 = f('leg1Mm');
+              final l2 = f('leg2Mm');
+              final t = f('thicknessMm');
+              if (t >= math.min(l1, l2)) {
+                throw const FormatException(
+                    'ضخامت باید کمتر از طول بال‌ها باشد.');
+              }
+              areaMm2 = t * (l1 + l2 - t);
+              kgPerMetre = areaMm2 * density / 1e6;
+              break;
+            }
           case 'channel':
-          case 'ibeam_geom': {
-            final h = f('heightMm');
-            final b = f('widthMm');
-            final tw = f('webMm');
-            final tf = f('flangeMm');
-            if (2 * tf >= h || tw >= b) {
-              throw const FormatException('ابعاد جان و بال معتبر نیست.');
+          case 'ibeam_geom':
+            {
+              final h = f('heightMm');
+              final b = f('widthMm');
+              final tw = f('webMm');
+              final tf = f('flangeMm');
+              if (2 * tf >= h || tw >= b) {
+                throw const FormatException('ابعاد جان و بال معتبر نیست.');
+              }
+              areaMm2 = 2 * b * tf + (h - 2 * tf) * tw;
+              kgPerMetre = areaMm2 * density / 1e6;
+              break;
             }
-            areaMm2 = 2 * b * tf + (h - 2 * tf) * tw;
-            kgPerMetre = areaMm2 * density / 1e6;
-            break;
-          }
           case 'beam':
           case 'hbeam':
-          case 'catalog_kgm': {
-            kgPerMetre = f('kgPerMetre');
-            break;
-          }
-          case 'tee': {
-            final h = f('heightMm');
-            final b = f('widthMm');
-            final tw = f('webMm');
-            final tf = f('flangeMm');
-            if (tf >= h || tw >= b) {
-              throw const FormatException('ابعاد سپری معتبر نیست.');
+          case 'catalog_kgm':
+            {
+              kgPerMetre = f('kgPerMetre');
+              break;
             }
-            areaMm2 = b * tf + (h - tf) * tw;
-            kgPerMetre = areaMm2 * density / 1e6;
-            break;
-          }
-          case 'bar': {
-            areaMm2 = f('heightMm') * f('widthMm');
-            kgPerMetre = areaMm2 * density / 1e6;
-            break;
-          }
-          case 'hex': {
-            final s = f('flatToFlatMm');
-            areaMm2 = math.sqrt(3) / 2.0 * s * s;
-            kgPerMetre = areaMm2 * density / 1e6;
-            break;
-          }
+          case 'tee':
+            {
+              final h = f('heightMm');
+              final b = f('widthMm');
+              final tw = f('webMm');
+              final tf = f('flangeMm');
+              if (tf >= h || tw >= b) {
+                throw const FormatException('ابعاد سپری معتبر نیست.');
+              }
+              areaMm2 = b * tf + (h - tf) * tw;
+              kgPerMetre = areaMm2 * density / 1e6;
+              break;
+            }
+          case 'bar':
+            {
+              areaMm2 = f('heightMm') * f('widthMm');
+              kgPerMetre = areaMm2 * density / 1e6;
+              break;
+            }
+          case 'hex':
+            {
+              final s = f('flatToFlatMm');
+              areaMm2 = math.sqrt(3) / 2.0 * s * s;
+              kgPerMetre = areaMm2 * density / 1e6;
+              break;
+            }
         }
         if (productId != 'ghameh') {
           kgPerPiece = kgPerMetre * pieceLengthM;
@@ -1049,8 +1177,7 @@ class ProductConverter {
           final fitRotated = (stockW ~/ cutLengthMm) * (stockL ~/ cutWidthMm);
           final cutsPerStock = math.max(fitNormal, fitRotated);
           final fits = cutsPerStock > 0;
-          final requiredStock =
-              fits ? (totalCuts / cutsPerStock).ceil() : 0;
+          final requiredStock = fits ? (totalCuts / cutsPerStock).ceil() : 0;
           final stockTotalKg = requiredStock * kgPerPiece;
           final wasteKg = fits ? math.max(0.0, stockTotalKg - totalKg) : 0.0;
           final wasteArea = fits
@@ -1078,12 +1205,12 @@ class ProductConverter {
         } else {
           final cutsPerStock = (pieceLengthM + 1e-9) ~/ cutLenM;
           final fits = cutsPerStock > 0;
-          final requiredStock =
-              fits ? (totalCuts / cutsPerStock).ceil() : 0;
+          final requiredStock = fits ? (totalCuts / cutsPerStock).ceil() : 0;
           final stockTotalKg = requiredStock * kgPerPiece;
           final wasteKg = fits ? math.max(0.0, stockTotalKg - totalKg) : 0.0;
           final wasteLength = fits
-              ? math.max(0.0, requiredStock * pieceLengthM - totalCuts * cutLenM)
+              ? math.max(
+                  0.0, requiredStock * pieceLengthM - totalCuts * cutLenM)
               : 0.0;
           final wastePct =
               stockTotalKg > 0 ? (wasteKg / stockTotalKg) * 100.0 : 0.0;
@@ -1149,10 +1276,10 @@ class ProductConverter {
         final nx = f('nx');
         final ny = f('ny');
         areaPerPiece = pw * pl;
-        kgPerPiece =
-            (nx * pl * math.pi * dx * dx / 4.0 + ny * pw * math.pi * dy * dy / 4.0) *
-                density /
-                1e6;
+        kgPerPiece = (nx * pl * math.pi * dx * dx / 4.0 +
+                ny * pw * math.pi * dy * dy / 4.0) *
+            density /
+            1e6;
       } else if (productId == 'mesh_area') {
         areaPerPiece = f('areaPerPieceM2');
         final kgPerM2 = (overrideKgPerMetre != null && overrideKgPerMetre > 0)
@@ -1163,7 +1290,8 @@ class ProductConverter {
         final d = f('diameterMm');
         final l = f('lengthMm');
         if (l <= d * 0.6) {
-          throw const FormatException('طول گل‌میخ باید بیشتر از ضخامت سر آن باشد.');
+          throw const FormatException(
+              'طول گل‌میخ باید بیشتر از ضخامت سر آن باشد.');
         }
         final shankLen = l - 0.52 * d;
         final headDia = 1.67 * d;
@@ -1249,7 +1377,8 @@ class ProductConverter {
       orElse: () => throw const FormatException('کالای انتخابی معتبر نیست.'),
     );
     if (!spec.supportsCutCount) {
-      throw const FormatException('این کالا در حالت برش‌خورده پشتیبانی نمی‌شود.');
+      throw const FormatException(
+          'این کالا در حالت برش‌خورده پشتیبانی نمی‌شود.');
     }
     if (!inputValue.isFinite || inputValue <= 0) {
       throw const FormatException('مقدار سفارش باید بزرگ‌تر از صفر باشد.');
@@ -1308,8 +1437,7 @@ class ProductConverter {
           final coat = f('coatGsm');
           areaMm2 = t * w;
           areaPerMetre = w / 1000.0;
-          kgPerMetre =
-              areaMm2 * density / 1e6 + areaPerMetre * (coat / 1000.0);
+          kgPerMetre = areaMm2 * density / 1e6 + areaPerMetre * (coat / 1000.0);
           break;
         case 'wallpost':
           final t = f('thicknessMm');
@@ -1450,7 +1578,8 @@ class ProductConverter {
         totalMetres = totalCuts * cutLenM;
         break;
       default:
-        throw const FormatException('واحد انتخابی در حالت برش‌خورده مجاز نیست.');
+        throw const FormatException(
+            'واحد انتخابی در حالت برش‌خورده مجاز نیست.');
     }
 
     CutAllocationResult? cutAlloc;
@@ -1554,7 +1683,9 @@ class ProductConverter {
       totalTon: totalKg / 1000.0,
       totalMetres: totalMetres,
       totalAreaM2: totalAreaM2,
-      totalPieces: cutAlloc != null ? cutAlloc.requiredStockPieces.toDouble() : totalCuts,
+      totalPieces: cutAlloc != null
+          ? cutAlloc.requiredStockPieces.toDouble()
+          : totalCuts,
       totalBundles: 1,
       kgPerCut: kgPerCut,
       totalCuts: totalCuts,

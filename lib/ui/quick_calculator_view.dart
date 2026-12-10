@@ -6,6 +6,15 @@ import '../domain/market_tables.dart';
 import '../domain/product_converter.dart';
 import 'common.dart';
 
+bool _isQuickDimension(String key) =>
+    key.endsWith('Mm') || key == 'pieceLengthM' || key == 'threadLengthCm';
+
+String _canonicalDimensionUnit(String key) => switch (key) {
+      'pieceLengthM' => 'm',
+      'threadLengthCm' => 'cm',
+      _ => 'mm',
+    };
+
 class _QuickServiceDraft {
   final TextEditingController name;
   final TextEditingController quantity;
@@ -30,6 +39,8 @@ class _QuickItemDraft {
   bool useTable = false;
   String? presetId;
   final Map<String, TextEditingController> fields = {};
+  final Map<String, String> dimensionUnits = {};
+  final TextEditingController threadLength = TextEditingController(text: '۰');
   final TextEditingController count = TextEditingController(text: '۱');
   final TextEditingController pricePerKg = TextEditingController();
   final List<_QuickServiceDraft> services = [];
@@ -48,6 +59,7 @@ class _QuickItemDraft {
         ? group.heavyItems
         : group.lightItems;
   }
+
   MarketPresetItem? get preset {
     for (final p in presets) {
       if (p.id == presetId) return p;
@@ -61,6 +73,7 @@ class _QuickItemDraft {
       'channel' => '12',
       'rhs' => '40x40',
       'rebar' => '16',
+      'beam' => '14',
       'stud' => '19x100',
       _ => null,
     };
@@ -74,21 +87,31 @@ class _QuickItemDraft {
       c.dispose();
     }
     fields.clear();
+    dimensionUnits.clear();
     for (final f in spec.fields) {
       fields[f.key] = TextEditingController(
           text: fmt(f.initial, decimals: f.integerOnly ? 0 : 2));
+      if (_isQuickDimension(f.key)) {
+        dimensionUnits[f.key] = f.key == 'pieceLengthM' ? 'm' : 'mm';
+      }
     }
     if (productId == 'plate') {
-      // The quick tab accepts sheet dimensions in the user's requested cm units.
+      // Keep the quick tab's familiar sheet defaults, now with explicit units.
       fields['widthMm']!.text = '۱۰۰';
       fields['pieceLengthM']!.text = '۲۰۰';
+      dimensionUnits['widthMm'] = 'cm';
+      dimensionUnits['pieceLengthM'] = 'cm';
     }
+    dimensionUnits['threadLengthCm'] = 'cm';
+    threadLength.text = '۰';
     final group = presetGroup;
-    useTable = const {'angle', 'channel', 'rhs', 'stud'}.contains(productId) &&
-        group != null && group.lightItems.isNotEmpty;
+    useTable =
+        const {'angle', 'channel', 'rhs', 'stud', 'beam'}.contains(productId) &&
+            group != null &&
+            group.lightItems.isNotEmpty;
     heavy = false;
     presetId = _preferredPresetId(group?.lightItems ?? const []);
-    if (productId == 'rebar') {
+    if (productId == 'rebar' || productId == 'ghameh') {
       fields['pieceLengthM']?.text = '۶';
     }
     count.text = '۱';
@@ -108,6 +131,7 @@ class _QuickItemDraft {
     for (final c in fields.values) {
       c.dispose();
     }
+    threadLength.dispose();
     count.dispose();
     pricePerKg.dispose();
     for (final s in services) {
@@ -143,6 +167,7 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
     'angle': 'نبشی',
     'channel': 'ناودانی',
     'rebar': 'میلگرد',
+    'beam': 'تیرآهن IPE',
     'stud': 'گل‌میخ',
     'ghameh': 'بلت / بولت رزوه‌دار',
     'wallpost': 'وال‌پست ورقی',
@@ -160,14 +185,22 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
     super.dispose();
   }
 
-  double _read(TextEditingController ctl, String label,
-      {double? emptyValue}) {
+  double _read(TextEditingController ctl, String label, {double? emptyValue}) {
     if (ctl.text.trim().isEmpty && emptyValue != null) return emptyValue;
     final v = number(ctl.text);
     if (v == null || !v.isFinite) {
       throw FormatException('$label: عدد معتبر وارد کنید.');
     }
     return v;
+  }
+
+  double _normaliseDimension(_QuickItemDraft item, String key, double value) {
+    final canonical = _canonicalDimensionUnit(key);
+    return ProductConverter.convertLengthUnit(
+      value,
+      fromUnit: item.dimensionUnits[key] ?? canonical,
+      toUnit: canonical,
+    );
   }
 
   _QuickItemEvaluation _evaluate(_QuickItemDraft item) {
@@ -180,9 +213,12 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
       var value = useTable && !neededForTable
           ? field.initial
           : _read(item.fields[field.key]!, field.label);
-      if (item.productId == 'plate') {
-        if (field.key == 'widthMm') value *= 10; // cm -> mm
-        if (field.key == 'pieceLengthM') value /= 100; // cm -> m
+      if (item.productId == 'ghameh' && field.key == 'accessoriesKg') {
+        // The quick-tab bolt model matches rebar: body weight only.
+        value = 0;
+      }
+      if (_isQuickDimension(field.key)) {
+        value = _normaliseDimension(item, field.key, value);
       }
       values[field.key] = value;
     }
@@ -214,28 +250,23 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
     );
 
     if (item.productId == 'cut_plate') {
-      final width = values['widthMm']!;
-      final height = values['lengthMm']!;
-      final thickness = values['thicknessMm']!;
-      final triangleArea = width * height / 2.0;
-      final kgPerTriangle = ProductConverter.triangularPlateKg(
-        baseMm: width,
-        heightMm: height,
-        thicknessMm: thickness,
-      );
+      // First calculate it exactly like a rectangular sheet, then halve both
+      // the sheet mass and area for the triangular gusset.
+      final kgPerTriangle = result.kgPerPiece / 2.0;
+      final areaPerTriangle = result.areaPerPiece / 2.0;
       result = ProductConversionResult(
         spec: result.spec,
         density: result.density,
         kgPerMetre: 0,
         kgPerPiece: kgPerTriangle,
         kgPerBundle: kgPerTriangle * result.piecesPerBundle,
-        areaPerPiece: triangleArea / 1e6,
+        areaPerPiece: areaPerTriangle,
         piecesPerBundle: result.piecesPerBundle,
         pieceLengthM: 0,
         totalKg: kgPerTriangle * qty,
         totalTon: kgPerTriangle * qty / 1000,
         totalMetres: 0,
-        totalAreaM2: triangleArea * qty / 1e6,
+        totalAreaM2: areaPerTriangle * qty,
         totalPieces: qty,
         totalBundles: qty / result.piecesPerBundle,
       );
@@ -244,18 +275,71 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
     var formula = item.useTable && selected != null
         ? 'مرجع جدول: ${selected.label}'
         : item.spec.note;
+
+    if (item.productId == 'ghameh') {
+      final threadLengthCm = _normaliseDimension(
+        item,
+        'threadLengthCm',
+        _read(item.threadLength, 'طول رزوه'),
+      );
+      final threadLengthMm = threadLengthCm * 10.0;
+      final boltLengthMm = values['pieceLengthM']! * 1000.0;
+      if (threadLengthMm > boltLengthMm + 1e-8) {
+        throw const FormatException(
+            'طول رزوه نمی‌تواند از طول کل بلت بیشتر باشد.');
+      }
+      final lossKg = ProductConverter.metricThreadRemovalKg(
+        nominalDiameterMm: values['diameterMm']!,
+        threadLengthMm: threadLengthMm,
+        density: 7850,
+      );
+      final adjustedKgPerPiece = result.kgPerPiece - lossKg;
+      if (adjustedKgPerPiece <= 0) {
+        throw const FormatException('کاهش رزوه از وزن بدنه بیشتر شده است.');
+      }
+      result = ProductConversionResult(
+        spec: result.spec,
+        density: result.density,
+        kgPerMetre: adjustedKgPerPiece / result.pieceLengthM,
+        kgPerPiece: adjustedKgPerPiece,
+        kgPerBundle: adjustedKgPerPiece * result.piecesPerBundle,
+        areaPerPiece: result.areaPerPiece,
+        piecesPerBundle: result.piecesPerBundle,
+        pieceLengthM: result.pieceLengthM,
+        totalKg: adjustedKgPerPiece * qty,
+        totalTon: adjustedKgPerPiece * qty / 1000.0,
+        totalMetres: result.totalMetres,
+        totalAreaM2: result.totalAreaM2,
+        totalPieces: result.totalPieces,
+        totalBundles: result.totalBundles,
+        kgPerCut: result.kgPerCut,
+        totalCuts: result.totalCuts,
+        cutAllocation: result.cutAllocation,
+      );
+      formula =
+          'کسر تقریبی رزوه متریک برشی: ${fmt(threadLengthMm / 10, decimals: 2)} cm، '
+          'حدود ${fmt(lossKg * 1000, decimals: 2)} گرم از هر بلت. '
+          'فرض: گام رزوه متریک درشت و کاهش از قطر اسمی تا ریشه؛ رزوه رول‌شده وزن مشابه بدنه دارد.';
+    }
+
     if (item.productId == 'cut_plate') {
-      formula = 'لچکی مثلثی: قاعده × ارتفاع × ضخامت × ۷٬۸۵۰ ÷ ۲٬۰۰۰٬۰۰۰٬۰۰۰ kg (ابعاد میلی‌متر)';
+      formula =
+          'لچکی: وزن ورق مستطیلی با همین ضخامت، عرض و طول محاسبه و بر ۲ تقسیم می‌شود؛ چگالی ۷٬۸۵۰ kg/m³.';
     } else if (item.productId == 'plate') {
-      formula = 'ورق: ضخامت (mm) × عرض و طول (cm) × ۰٫۰۰۰۷۸۵ × تعداد؛ مبنا چگالی فولاد ۷٬۸۵۰ kg/m³ است.';
+      formula =
+          'وزن ورق از ضخامت × عرض × طول و چگالی ۷٬۸۵۰ kg/m³؛ واحدهای طول و عرض به‌صورت خودکار تبدیل می‌شوند.';
     } else if (item.productId == 'rebar' && !item.useTable) {
-      formula = 'میلگرد: سطح مقطع دایره × طول × چگالی فولاد؛ طول پیش‌فرض شاخه ۶ متر است.';
+      formula =
+          'میلگرد: سطح مقطع دایره × طول × چگالی فولاد؛ طول پیش‌فرض شاخه ۶ متر است.';
+    } else if (item.productId == 'beam' && item.useTable && selected != null) {
+      formula =
+          'وزن مرجع تیرآهن از جدول انتخابی و وزن هر متر × طول شاخه محاسبه می‌شود: ${selected.label}';
     } else if (item.productId == 'wallpost') {
-      formula = 'برآورد وال‌پست ورقی: ضخامت × عرض بازشده × طول؛ خم‌ها و شکل مقطع باید در عرض بازشده لحاظ شوند.';
-    } else if (item.productId == 'ghameh') {
-      formula = 'وزن بدنه از میلگرد توپر و طول بازشده؛ کاهش رزوه به‌طور خودکار اعمال نشده چون رزوه‌تراشی/رولینگ متفاوت است.';
+      formula =
+          'برآورد وال‌پست ورقی: ضخامت × عرض بازشده × طول؛ خم‌ها و شکل مقطع باید در عرض بازشده لحاظ شوند.';
     } else if (item.productId == 'stud' && !item.useTable) {
-      formula = 'برآورد هندسی گل‌میخ با سر؛ برای خرید، وزن جدول محصول یا باسکول دقیق‌تر است.';
+      formula =
+          'برآورد هندسی گل‌میخ با سر؛ برای خرید، وزن جدول محصول یا باسکول دقیق‌تر است.';
     }
 
     final unitPrice = _read(item.pricePerKg, 'قیمت هر کیلو', emptyValue: 0);
@@ -266,7 +350,8 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
     for (final service in item.services) {
       final rate = _read(service.rate, 'نرخ خدمت', emptyValue: 0);
       if (rate < 0) {
-        throw FormatException('نرخ خدمت «${service.name.text}» نمی‌تواند منفی باشد.');
+        throw FormatException(
+            'نرخ خدمت «${service.name.text}» نمی‌تواند منفی باشد.');
       }
       final manualQty = service.unit == 'manual'
           ? _read(service.quantity, 'مقدار خدمت')
@@ -297,7 +382,8 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
   }
 
   Widget _numberField(String label, TextEditingController controller,
-      {String? helper}) => Padding(
+          {String? helper}) =>
+      Padding(
         padding: const EdgeInsets.only(bottom: 9),
         child: TextField(
           controller: controller,
@@ -307,12 +393,62 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
         ),
       );
 
+  Widget _dimensionField(
+    _QuickItemDraft item,
+    String key,
+    String label,
+    TextEditingController controller,
+  ) {
+    const units = <String, String>{
+      'mm': 'میلی‌متر',
+      'cm': 'سانتی‌متر',
+      'm': 'متر',
+    };
+    final cleanLabel = label
+        .replaceFirst(RegExp(r'\s*\((?:میلی‌متر|متر|سانتی‌متر)[^)]*\)'), '')
+        .trim();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 9),
+      child: Row(children: [
+        Expanded(
+          child: TextField(
+            controller: controller,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(labelText: cleanLabel),
+            onChanged: (_) => setState(() {}),
+          ),
+        ),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 104,
+          child: DropdownButtonFormField<String>(
+            value: item.dimensionUnits[key] ?? _canonicalDimensionUnit(key),
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'واحد'),
+            items: units.entries
+                .map((entry) => DropdownMenuItem<String>(
+                      value: entry.key,
+                      child: Text(entry.value, overflow: TextOverflow.ellipsis),
+                    ))
+                .toList(),
+            onChanged: (unit) {
+              if (unit != null) {
+                setState(() => item.dimensionUnits[key] = unit);
+              }
+            },
+          ),
+        ),
+      ]),
+    );
+  }
+
   Widget _select<T>({
     required String label,
     required T value,
     required Map<T, String> options,
     required ValueChanged<T> onChanged,
-  }) => Padding(
+  }) =>
+      Padding(
         padding: const EdgeInsets.only(bottom: 9),
         child: DropdownButtonFormField<T>(
           value: value,
@@ -332,7 +468,9 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
 
   Widget _presetControls(_QuickItemDraft item) {
     final group = item.presetGroup;
-    if (group == null || group.lightItems.isEmpty) return const SizedBox.shrink();
+    if (group == null || group.lightItems.isEmpty) {
+      return const SizedBox.shrink();
+    }
     final options = _presetsFor(item);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (group.hasLightHeavy)
@@ -384,7 +522,10 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
 
     final usesPreset = item.useTable && item.preset != null;
     final fieldsToShow = item.spec.fields.where((f) {
-      if (f.key == 'piecesPerBundle') return false;
+      if (f.key == 'piecesPerBundle' ||
+          (item.productId == 'ghameh' && f.key == 'accessoriesKg')) {
+        return false;
+      }
       if (usesPreset && item.spec.hasMetres) return f.key == 'pieceLengthM';
       if (usesPreset && item.productId == 'stud') return false;
       return true;
@@ -394,11 +535,14 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
       margin: const EdgeInsets.only(bottom: 14),
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        child:
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             CircleAvatar(radius: 15, child: Text(fmt(index + 1))),
             const SizedBox(width: 8),
-            const Expanded(child: Text('قلم فولادی', style: TextStyle(fontWeight: FontWeight.bold))),
+            const Expanded(
+                child: Text('قلم فولادی',
+                    style: TextStyle(fontWeight: FontWeight.bold))),
             if (_items.length > 1)
               IconButton(
                 tooltip: 'حذف قلم',
@@ -418,31 +562,41 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
           if (item.presetGroup != null) _presetControls(item),
           if (item.productId == 'ghameh')
             infoBox('فرض محاسبه بلت',
-                'طول را به‌صورت طول بازشده محور میله وارد کنید. کاهش جرم رزوه در این برآورد لحاظ نشده؛ بدون شناخت روش رزوه‌کاری مقدار قابل اتکایی برای کسر نداریم.'),
+                'مشخصات بدنه مانند میلگرد است. طول رزوه را جداگانه وارد کنید؛ کاهش تقریبی برای رزوه متریک برشی از قطر اسمی تا ریشه محاسبه می‌شود. در رزوه رول‌شده این کسر تقریباً اعمال نمی‌شود.'),
           if (item.productId == 'wallpost')
             infoBox('فرض مقطع وال‌پست',
                 'این محاسبه برای ورق خم‌شده است و عرض بازشده (مجموع جان و بال‌ها) را می‌خواهد؛ برای U/قوطی، مقطع واقعی یا وزن هر متر را وارد کنید.'),
           if (item.productId == 'cut_plate')
-            infoBox('قاعده هندسی',
-                'لچکی به‌صورت مثلث قائم فرض شده است؛ قاعده، ارتفاع و ضخامت را بر حسب میلی‌متر وارد کنید. اگر شکل متفاوت است، این برآورد مناسب نیست.'),
+            infoBox('قاعده محاسبه',
+                'ابعاد را مثل یک ورق مستطیلی وارد کنید؛ وزن ورق کامل با همان روش محاسبه و سپس بر ۲ تقسیم می‌شود.'),
           for (final f in fieldsToShow)
-            _numberField(
-              item.productId == 'plate' && f.key == 'widthMm'
-                  ? 'عرض شیت (سانتی‌متر)'
-                  : item.productId == 'plate' && f.key == 'pieceLengthM'
-                      ? 'طول شیت (سانتی‌متر)'
-                      : f.label,
-              item.fields[f.key]!,
-            ),
+            if (_isQuickDimension(f.key))
+              _dimensionField(
+                item,
+                f.key,
+                item.productId == 'plate' && f.key == 'widthMm'
+                    ? 'عرض شیت'
+                    : item.productId == 'plate' && f.key == 'pieceLengthM'
+                        ? 'طول شیت'
+                        : f.label,
+                item.fields[f.key]!,
+              )
+            else
+              _numberField(f.label, item.fields[f.key]!),
+          if (item.productId == 'ghameh')
+            _dimensionField(
+                item, 'threadLengthCm', 'طول رزوه', item.threadLength),
           if (item.productId == 'rebar' && !usesPreset)
             const Padding(
               padding: EdgeInsets.only(bottom: 8),
-              child: Text('طول پیش‌فرض شاخه ۶ متر است؛ در صورت نیاز قابل ویرایش است.',
+              child: Text(
+                  'طول پیش‌فرض شاخه ۶ متر است؛ در صورت نیاز قابل ویرایش است.',
                   style: TextStyle(fontSize: 11, color: muted)),
             ),
           _numberField('تعداد ${item.spec.pieceLabel} (پیش‌فرض ۱)', item.count),
           _numberField('قیمت پایه هر کیلو (تومان؛ اختیاری)', item.pricePerKg,
-              helper: 'نرخ را خودتان وارد کنید؛ قیمت بازار به‌طور خودکار حدس زده نمی‌شود.'),
+              helper:
+                  'نرخ را خودتان وارد کنید؛ قیمت بازار به‌طور خودکار حدس زده نمی‌شود.'),
           if (evaluation != null) ...[
             Container(
               decoration: BoxDecoration(
@@ -450,35 +604,56 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
                 borderRadius: BorderRadius.circular(12),
               ),
               padding: const EdgeInsets.all(12),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('وزن این ردیف: ${fmt(evaluation.conversion.totalKg, decimals: 3)} کیلوگرم',
-                    style: const TextStyle(fontWeight: FontWeight.bold, color: teal)),
-                Text('وزن هر ${item.spec.pieceLabel}: ${fmt(evaluation.conversion.kgPerPiece, decimals: 3)} کیلوگرم',
-                    style: const TextStyle(fontSize: 12)),
-                Text(evaluation.formula, style: const TextStyle(fontSize: 11, color: muted)),
-                if (evaluation.cost != null)
-                  Text('قیمت پایه این قلم: ${fmt(evaluation.cost!.baseCost)} تومان',
-                      style: const TextStyle(fontSize: 12)),
-              ]),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                        'وزن این ردیف: ${fmt(evaluation.conversion.totalKg, decimals: 3)} کیلوگرم',
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold, color: teal)),
+                    Text(
+                        'وزن هر ${item.spec.pieceLabel}: ${fmt(evaluation.conversion.kgPerPiece, decimals: 3)} کیلوگرم',
+                        style: const TextStyle(fontSize: 12)),
+                    Text(evaluation.formula,
+                        style: const TextStyle(fontSize: 11, color: muted)),
+                    if (evaluation.cost != null)
+                      Text(
+                          'قیمت پایه این قلم: ${fmt(evaluation.cost!.baseCost)} تومان',
+                          style: const TextStyle(fontSize: 12)),
+                  ]),
             ),
           ] else if (error != null)
             infoBox('ورودی نامعتبر', error, color: Colors.red),
           const Divider(height: 28),
           const Row(children: [
-            Expanded(child: Text('عملیات و خدمات همین قلم', style: TextStyle(fontWeight: FontWeight.bold))),
+            Expanded(
+                child: Text('عملیات و خدمات همین قلم',
+                    style: TextStyle(fontWeight: FontWeight.bold))),
             Icon(Icons.build_outlined, size: 18, color: muted),
           ]),
           const SizedBox(height: 7),
           Wrap(spacing: 6, runSpacing: 2, children: [
-            ActionChip(label: const Text('+ برش'), onPressed: () => _addService(item, 'برش', 'piece')),
-            ActionChip(label: const Text('+ رزوه و خم'), onPressed: () => _addService(item, 'رزوه و خم', 'piece')),
-            ActionChip(label: const Text('+ پانچ'), onPressed: () => _addService(item, 'پانچ', 'manual')),
-            ActionChip(label: const Text('+ لیزر'), onPressed: () => _addService(item, 'لیزر', item.spec.hasMetres ? 'm' : 'piece')),
-            ActionChip(label: const Text('+ دریل'), onPressed: () => _addService(item, 'دریل', 'manual')),
-            ActionChip(label: const Text('+ خدمت دلخواه'), onPressed: () => _addService(item, 'سایر خدمات', 'manual')),
+            ActionChip(
+                label: const Text('+ برش'),
+                onPressed: () => _addService(item, 'برش', 'piece')),
+            ActionChip(
+                label: const Text('+ رزوه و خم'),
+                onPressed: () => _addService(item, 'رزوه و خم', 'piece')),
+            ActionChip(
+                label: const Text('+ پانچ'),
+                onPressed: () => _addService(item, 'پانچ', 'manual')),
+            ActionChip(
+                label: const Text('+ لیزر'),
+                onPressed: () => _addService(
+                    item, 'لیزر', item.spec.hasMetres ? 'm' : 'piece')),
+            ActionChip(
+                label: const Text('+ دریل'),
+                onPressed: () => _addService(item, 'دریل', 'manual')),
+            ActionChip(
+                label: const Text('+ خدمت دلخواه'),
+                onPressed: () => _addService(item, 'سایر خدمات', 'manual')),
           ]),
-          for (final service in item.services)
-            _serviceCard(item, service),
+          for (final service in item.services) _serviceCard(item, service),
         ]),
       ),
     );
@@ -501,7 +676,8 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
         padding: const EdgeInsets.all(10),
         child: Column(children: [
           Row(children: [
-            Expanded(child: TextField(
+            Expanded(
+                child: TextField(
               controller: service.name,
               decoration: const InputDecoration(labelText: 'نام عملیات'),
               onChanged: (_) => setState(() {}),
@@ -523,7 +699,8 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
           ),
           if (service.unit == 'manual')
             _numberField('تعداد عملیات (مثلاً تعداد سوراخ)', service.quantity),
-          _numberField('نرخ هر ${unitLabels[service.unit]} (تومان)', service.rate,
+          _numberField(
+              'نرخ هر ${unitLabels[service.unit]} (تومان)', service.rate,
               helper: 'تعرفه واردشده توسط شما؛ نرخ پیش‌فرض قرارداده نشده است.'),
         ]),
       ),
@@ -532,9 +709,12 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
 
   Widget _summaryTable(List<_QuickItemEvaluation?> evaluations) {
     final valid = evaluations.whereType<_QuickItemEvaluation>().toList();
-    final totalKg = valid.fold<double>(0, (sum, e) => sum + e.conversion.totalKg);
-    final base = valid.fold<double>(0, (sum, e) => sum + (e.cost?.baseCost ?? 0));
-    final services = valid.fold<double>(0, (sum, e) => sum + (e.cost?.servicesTotal ?? 0));
+    final totalKg =
+        valid.fold<double>(0, (sum, e) => sum + e.conversion.totalKg);
+    final base =
+        valid.fold<double>(0, (sum, e) => sum + (e.cost?.baseCost ?? 0));
+    final services =
+        valid.fold<double>(0, (sum, e) => sum + (e.cost?.servicesTotal ?? 0));
     final ship = _read(_shipping, 'کرایه حمل', emptyValue: 0);
     final taxPercent = _read(_tax, 'مالیات', emptyValue: 0);
     if (ship < 0 || taxPercent < 0) {
@@ -547,17 +727,21 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('جدول مقادیر و جمع سفارش', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+        child:
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('جدول مقادیر و جمع سفارش',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
-          const Text('اقلام فقط با ورودی‌های معتبر در جمع محاسبه می‌شوند؛ خدمات به قلم مربوط متصل‌اند.',
+          const Text(
+              'اقلام فقط با ورودی‌های معتبر در جمع محاسبه می‌شوند؛ خدمات به قلم مربوط متصل‌اند.',
               style: TextStyle(fontSize: 11, color: muted)),
           const SizedBox(height: 8),
           for (var i = 0; i < _items.length; i++)
             if (i < evaluations.length && evaluations[i] != null)
               _summaryRow(i, _items[i], evaluations[i]!),
           const Divider(height: 24),
-          _totalLine('جمع وزن نظری', '${fmt(totalKg, decimals: 3)} کیلوگرم', strong: true),
+          _totalLine('جمع وزن نظری', '${fmt(totalKg, decimals: 3)} کیلوگرم',
+              strong: true),
           _totalLine('جمع کالا', '${fmt(base)} تومان'),
           _totalLine('جمع خدمات', '${fmt(services)} تومان'),
           _numberField('کرایه حمل کل (تومان)', _shipping),
@@ -576,7 +760,8 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
               onPressed: () async {
-                final text = _makeSummary(evaluations, totalKg, base, services, ship, tax, totalCost);
+                final text = _makeSummary(
+                    evaluations, totalKg, base, services, ship, tax, totalCost);
                 await Clipboard.setData(ClipboardData(text: text));
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -599,27 +784,42 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 5),
       padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(color: const Color(0xfff6f8f9), borderRadius: BorderRadius.circular(10)),
+      decoration: BoxDecoration(
+          color: const Color(0xfff6f8f9),
+          borderRadius: BorderRadius.circular(10)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('${fmt(index + 1)}. ${_products[item.productId]}${selected == null ? '' : ' — ${selected.id}'}',
+        Text(
+            '${fmt(index + 1)}. ${_products[item.productId]}${selected == null ? '' : ' — ${selected.id}'}',
             style: const TextStyle(fontWeight: FontWeight.w700)),
-        Text('تعداد ${fmt(e.conversion.totalPieces, decimals: 0)} ${item.spec.pieceLabel} × ${fmt(e.conversion.kgPerPiece, decimals: 3)} kg = ${fmt(e.conversion.totalKg, decimals: 3)} kg',
+        Text(
+            'تعداد ${fmt(e.conversion.totalPieces, decimals: 0)} ${item.spec.pieceLabel} × ${fmt(e.conversion.kgPerPiece, decimals: 3)} kg = ${fmt(e.conversion.totalKg, decimals: 3)} kg',
             style: const TextStyle(fontSize: 12)),
         if (e.cost != null)
-          Text('کالا ${fmt(e.cost!.baseCost)} + عملیات ${fmt(servicesCost)} = ${fmt(rowCost)} تومان',
+          Text(
+              'کالا ${fmt(e.cost!.baseCost)} + عملیات ${fmt(servicesCost)} = ${fmt(rowCost)} تومان',
               style: const TextStyle(fontSize: 12)),
-        for (final service in e.cost?.serviceLines ?? const <OrderServiceLine>[])
-          Text('• ${service.name}: ${fmt(service.effectiveQuantity, decimals: 2)} × ${fmt(service.unitPrice)} = ${fmt(service.lineTotal)} تومان',
+        for (final service
+            in e.cost?.serviceLines ?? const <OrderServiceLine>[])
+          Text(
+              '• ${service.name}: ${fmt(service.effectiveQuantity, decimals: 2)} × ${fmt(service.unitPrice)} = ${fmt(service.lineTotal)} تومان',
               style: const TextStyle(fontSize: 11, color: muted)),
       ]),
     );
   }
 
-  Widget _totalLine(String label, String value, {bool strong = false}) => Padding(
+  Widget _totalLine(String label, String value, {bool strong = false}) =>
+      Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(children: [
-          Expanded(child: Text(label, style: TextStyle(fontWeight: strong ? FontWeight.bold : FontWeight.normal))),
-          Text(value, style: TextStyle(fontWeight: strong ? FontWeight.bold : FontWeight.normal, color: strong ? teal : null)),
+          Expanded(
+              child: Text(label,
+                  style: TextStyle(
+                      fontWeight:
+                          strong ? FontWeight.bold : FontWeight.normal))),
+          Text(value,
+              style: TextStyle(
+                  fontWeight: strong ? FontWeight.bold : FontWeight.normal,
+                  color: strong ? teal : null)),
         ]),
       );
 
@@ -629,9 +829,12 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
     for (var i = 0; i < _items.length; i++) {
       final e = i < evaluations.length ? evaluations[i] : null;
       if (e == null) continue;
-      out.writeln('${i + 1}. ${_products[_items[i].productId]}: ${fmt(e.conversion.totalKg, decimals: 3)} kg');
-      for (final service in e.cost?.serviceLines ?? const <OrderServiceLine>[]) {
-        out.writeln('   ${service.name}: ${fmt(service.effectiveQuantity, decimals: 2)} × ${fmt(service.unitPrice)} = ${fmt(service.lineTotal)} تومان');
+      out.writeln(
+          '${i + 1}. ${_products[_items[i].productId]}: ${fmt(e.conversion.totalKg, decimals: 3)} kg');
+      for (final service
+          in e.cost?.serviceLines ?? const <OrderServiceLine>[]) {
+        out.writeln(
+            '   ${service.name}: ${fmt(service.effectiveQuantity, decimals: 2)} × ${fmt(service.unitPrice)} = ${fmt(service.lineTotal)} تومان');
       }
     }
     out
@@ -658,13 +861,16 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
     try {
       summary = _summaryTable(evaluations);
     } on FormatException catch (e) {
-      summary = infoBox('ورودی جمع سفارش نامعتبر', e.message, color: Colors.red);
+      summary =
+          infoBox('ورودی جمع سفارش نامعتبر', e.message, color: Colors.red);
     }
 
     return ListView(padding: const EdgeInsets.all(16), children: [
-      const Text('حساب سریع', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
+      const Text('حساب سریع',
+          style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
       const SizedBox(height: 4),
-      const Text('وزن نظری چند قلم فولادی، عملیات هر قلم و جمع سفارش؛ نرخ خدمات را دستی وارد کنید.',
+      const Text(
+          'وزن نظری چند قلم فولادی، عملیات هر قلم و جمع سفارش؛ نرخ خدمات را دستی وارد کنید.',
           style: TextStyle(fontSize: 12, color: muted)),
       infoBox('مبنای محاسبه',
           'ابعاد و وزن‌های مرجع با منبع/فرض در هر قلم مشخص‌اند. نتیجه برآورد نظری است و وزن باسکول یا فاکتور کارخانه برای تسویه اولویت دارد.'),
