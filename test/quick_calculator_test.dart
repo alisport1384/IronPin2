@@ -4,8 +4,69 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ironpin/domain/product_converter.dart';
 import 'package:ironpin/domain/market_tables.dart';
 import 'package:ironpin/domain/quick_calculator_tables.dart';
+import 'package:ironpin/domain/quick_calculator_excel_catalog.dart';
 
 void main() {
+  group('Excel workbook catalog', () {
+    test('keeps all supported workbook rows with source and weight metadata',
+        () {
+      expect(
+        quickCalculatorExcelPresets
+            .map((key, rows) => MapEntry(key, rows.length)),
+        {
+          'plate': 120,
+          'rebar': 145,
+          'angle': 38,
+          'channel': 86,
+          'rhs': 314,
+          'beam': 60,
+          'hbeam': 72,
+          'tee': 15,
+          'stud': 11,
+          'wallpost': 18,
+          'unit_item': 7,
+        },
+      );
+      for (final rows in quickCalculatorExcelPresets.values) {
+        expect(rows.map((row) => row.id).toSet(), hasLength(rows.length));
+        for (final row in rows) {
+          expect(row.sourceNote, isNotEmpty);
+          expect(
+            row.kgPerMetre != null || row.kgPerPiece != null,
+            isTrue,
+            reason: row.id,
+          );
+        }
+      }
+    });
+
+    test('joist unit weights and tee market rows use supported converter paths',
+        () {
+      final joist = quickCalculatorExcelPresets['unit_item']!.first;
+      final joistResult = ProductConverter.convert(
+        productId: 'unit_item',
+        fields: {'kgPerPiece': joist.kgPerPiece!, 'piecesPerBundle': 1},
+        density: 7850,
+        inputUnit: 'piece',
+        inputValue: 2,
+        overrideKgPerPiece: joist.kgPerPiece,
+      );
+      expect(joistResult.totalKg, closeTo(18, 1e-12));
+
+      final tee = quickCalculatorExcelPresets['tee']!.first;
+      final teeResult = ProductConverter.convert(
+        productId: 'tee',
+        fields: {...tee.fieldValues, 'piecesPerBundle': 1},
+        density: 7850,
+        inputUnit: 'piece',
+        inputValue: 1,
+        overrideKgPerMetre: tee.kgPerMetre,
+        overrideKgPerPiece: tee.kgPerPiece,
+      );
+      expect(teeResult.totalKg, greaterThan(0));
+    });
+  });
+
   group('Quick calculator weight estimates', () {
     test('steel sheet cm inputs normalize to the theoretical 7850 density', () {
       // 2 mm × 100 cm × 200 cm; the UI converts cm to mm/m before this call.

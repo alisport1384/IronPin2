@@ -5,6 +5,7 @@ import '../domain/market.dart';
 import '../domain/market_tables.dart';
 import '../domain/product_converter.dart';
 import '../domain/quick_calculator_tables.dart';
+import '../domain/quick_calculator_excel_catalog.dart';
 import 'common.dart';
 
 bool _isQuickDimension(String key) =>
@@ -38,6 +39,8 @@ class _QuickItemDraft {
   String productId;
   bool heavy = false;
   bool useTable = false;
+  bool useExcelCatalog = false;
+  String? excelPresetId;
   String? presetId;
   final Map<String, TextEditingController> fields = {};
   final Map<String, String> dimensionUnits = {};
@@ -54,6 +57,12 @@ class _QuickItemDraft {
       converterProducts.firstWhere((p) => p.id == productId);
   MarketPresetGroup? get presetGroup =>
       quickCalculatorPresetGroups[productId] ?? marketPresetGroups[productId];
+  List<QuickCalculatorExcelPreset> get excelPresets =>
+      quickCalculatorExcelPresets[productId] ?? const [];
+  QuickCalculatorExcelPreset? get excelPreset =>
+      excelPresets.where((p) => p.id == excelPresetId).firstOrNull ??
+      (excelPresets.isEmpty ? null : excelPresets.first);
+
   List<MarketPresetItem> get presets {
     final group = presetGroup;
     if (group == null) return const [];
@@ -107,6 +116,8 @@ class _QuickItemDraft {
     dimensionUnits['threadLengthCm'] = 'cm';
     threadLength.text = '۰';
     final group = presetGroup;
+    useExcelCatalog = false;
+    excelPresetId = excelPresets.firstOrNull?.id;
     useTable = const {'angle', 'channel', 'rebar', 'stud', 'beam'}
             .contains(productId) &&
         group != null &&
@@ -170,11 +181,14 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
     'channel': 'ناودانی',
     'rebar': 'میلگرد',
     'beam': 'تیرآهن IPE',
+    'hbeam': 'تیرآهن هاش (HEA / HEB) ',
     'stud': 'گل‌میخ',
     'ghameh': 'بلت / بولت رزوه‌دار',
     'wallpost': 'وال‌پست ورقی',
     'cut_plate': 'لچکی مثلثی',
     'rhs': 'پروفیل / قوطی',
+    'tee': 'سپری',
+    'unit_item': 'تیرچه / قطعه با وزن هر عدد',
   };
 
   @override
@@ -207,19 +221,25 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
 
   _QuickItemEvaluation _evaluate(_QuickItemDraft item) {
     final selected = item.preset;
+    final excelSelected = item.useExcelCatalog ? item.excelPreset : null;
     final useTable = item.useTable && selected != null;
+    final useExcel = excelSelected != null;
     final values = <String, double>{};
     for (final field in item.spec.fields) {
       final neededForTable = field.key == 'piecesPerBundle' ||
           (item.spec.hasMetres && field.key == 'pieceLengthM');
-      var value = useTable && !neededForTable
-          ? field.initial
-          : _read(item.fields[field.key]!, field.label);
+      final valueFromExcel =
+          useExcel && excelSelected.fieldValues.containsKey(field.key);
+      var value = valueFromExcel
+          ? excelSelected.fieldValues[field.key]!
+          : useTable && !neededForTable
+              ? field.initial
+              : _read(item.fields[field.key]!, field.label);
       if (item.productId == 'ghameh' && field.key == 'accessoriesKg') {
         // The quick-tab bolt model matches rebar: body weight only.
         value = 0;
       }
-      if (_isQuickDimension(field.key)) {
+      if (_isQuickDimension(field.key) && !valueFromExcel) {
         value = _normaliseDimension(item, field.key, value);
       }
       values[field.key] = value;
@@ -231,7 +251,11 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
     double? overrideKgm;
     double? overrideKgPiece;
     double? overrideArea;
-    if (item.useTable && selected != null) {
+    if (useExcel) {
+      overrideKgm = excelSelected.kgPerMetre;
+      overrideKgPiece = excelSelected.kgPerPiece;
+      overrideArea = excelSelected.areaPerPieceM2;
+    } else if (item.useTable && selected != null) {
       overrideKgm = selected.kgPerMetre;
       overrideKgPiece = selected.kgPerPiece;
       overrideArea = selected.areaPerPieceM2;
@@ -274,9 +298,11 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
       );
     }
 
-    var formula = item.useTable && selected != null
-        ? 'مرجع جدول: ${selected.label}'
-        : item.spec.note;
+    var formula = useExcel
+        ? 'مرجع اکسل (جدا از وزن نظری هندسی): ${excelSelected.label}. ${excelSelected.sourceNote}'
+        : item.useTable && selected != null
+            ? 'مرجع جدول: ${selected.label}'
+            : item.spec.note;
 
     if (item.productId == 'ghameh') {
       final threadLengthCm = _normaliseDimension(
@@ -468,6 +494,56 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
         ),
       );
 
+  void _applyExcelPreset(
+      _QuickItemDraft item, QuickCalculatorExcelPreset? preset) {
+    if (preset == null) return;
+    for (final entry in preset.fieldValues.entries) {
+      final ctl = item.fields[entry.key];
+      if (ctl != null) ctl.text = fmt(entry.value, decimals: 3);
+      if (_isQuickDimension(entry.key)) {
+        item.dimensionUnits[entry.key] = _canonicalDimensionUnit(entry.key);
+      }
+    }
+    final length = preset.defaultPieceLengthM;
+    if (length != null && item.fields['pieceLengthM'] != null) {
+      item.fields['pieceLengthM']!.text = fmt(length, decimals: 3);
+    }
+  }
+
+  Widget _excelCatalogControls(_QuickItemDraft item) {
+    final options = item.excelPresets;
+    if (options.isEmpty) return const SizedBox.shrink();
+    final chosen = item.excelPreset;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: const Text('انتخاب از داده‌های workbook اکسل'),
+        subtitle: const Text(
+            'یادداشت هر ردیف نوع مرجع را مشخص می‌کند؛ جدا از وزن نظری هندسی.'),
+        value: item.useExcelCatalog,
+        onChanged: (value) => setState(() {
+          item.useExcelCatalog = value;
+          if (value) {
+            item.useTable = false;
+            _applyExcelPreset(item, item.excelPreset);
+          }
+        }),
+      ),
+      if (item.useExcelCatalog && chosen != null) ...[
+        _select<String>(
+          label: 'ردیف اکسل — نوع، استاندارد، ابعاد و وزن',
+          value: chosen.id,
+          options: {for (final p in options) p.id: p.label},
+          onChanged: (id) => setState(() {
+            item.excelPresetId = id;
+            _applyExcelPreset(item, item.excelPreset);
+          }),
+        ),
+        infoBox('منبع و محدودیت داده', chosen.sourceNote),
+      ],
+    ]);
+  }
+
   Widget _presetControls(_QuickItemDraft item) {
     final group = item.presetGroup;
     if (group == null || group.lightItems.isEmpty) {
@@ -522,8 +598,13 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
       error = 'ورودی این ردیف کامل یا معتبر نیست.';
     }
 
-    final usesPreset = item.useTable && item.preset != null;
+    final usesExcelPreset = item.useExcelCatalog && item.excelPreset != null;
+    final usesPreset =
+        (item.useTable && item.preset != null) || usesExcelPreset;
     final fieldsToShow = item.spec.fields.where((f) {
+      if (usesExcelPreset) {
+        return item.spec.hasMetres && f.key == 'pieceLengthM';
+      }
       if (f.key == 'piecesPerBundle' ||
           (item.productId == 'ghameh' && f.key == 'accessoriesKg')) {
         return false;
@@ -562,6 +643,7 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
             onChanged: (v) => setState(() => item.changeProduct(v)),
           ),
           if (item.presetGroup != null) _presetControls(item),
+          _excelCatalogControls(item),
           if (item.productId == 'ghameh')
             infoBox('فرض محاسبه بلت',
                 'مشخصات بدنه مانند میلگرد است. طول رزوه را جداگانه وارد کنید؛ کاهش تقریبی برای رزوه متریک برشی از قطر اسمی تا ریشه محاسبه می‌شود. در رزوه رول‌شده این کسر تقریباً اعمال نمی‌شود.'),
@@ -780,7 +862,11 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
   }
 
   Widget _summaryRow(int index, _QuickItemDraft item, _QuickItemEvaluation e) {
-    final selected = item.useTable ? item.preset : null;
+    final selectedId = item.useExcelCatalog
+        ? item.excelPreset?.id
+        : item.useTable
+            ? item.preset?.id
+            : null;
     final servicesCost = e.cost?.servicesTotal ?? 0;
     final rowCost = (e.cost?.baseCost ?? 0) + servicesCost;
     return Container(
@@ -791,7 +877,7 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
           borderRadius: BorderRadius.circular(10)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(
-            '${fmt(index + 1)}. ${_products[item.productId]}${selected == null ? '' : ' — ${selected.id}'}',
+            '${fmt(index + 1)}. ${_products[item.productId]}${selectedId == null ? '' : ' — $selectedId'}',
             style: const TextStyle(fontWeight: FontWeight.w700)),
         Text(
             'تعداد ${fmt(e.conversion.totalPieces, decimals: 0)} ${item.spec.pieceLabel} × ${fmt(e.conversion.kgPerPiece, decimals: 3)} kg = ${fmt(e.conversion.totalKg, decimals: 3)} kg',
