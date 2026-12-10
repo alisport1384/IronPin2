@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../domain/market.dart';
 import '../domain/market_tables.dart';
 import '../domain/product_converter.dart';
+import '../domain/quick_calculator_tables.dart';
 import 'common.dart';
 
 bool _isQuickDimension(String key) =>
@@ -51,7 +52,8 @@ class _QuickItemDraft {
 
   ConverterProductSpec get spec =>
       converterProducts.firstWhere((p) => p.id == productId);
-  MarketPresetGroup? get presetGroup => marketPresetGroups[productId];
+  MarketPresetGroup? get presetGroup =>
+      quickCalculatorPresetGroups[productId] ?? marketPresetGroups[productId];
   List<MarketPresetItem> get presets {
     final group = presetGroup;
     if (group == null) return const [];

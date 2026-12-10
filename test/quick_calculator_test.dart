@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ironpin/domain/product_converter.dart';
 import 'package:ironpin/domain/market_tables.dart';
+import 'package:ironpin/domain/quick_calculator_tables.dart';
 
 void main() {
   group('Quick calculator weight estimates', () {
@@ -81,7 +82,7 @@ void main() {
     test(
         'beam preset mirrors Excel IPE theory and separates sampled market data',
         () {
-      final group = marketPresetGroups['beam']!;
+      final group = quickCalculatorPresetGroups['beam']!;
       final standard = group.lightItems.firstWhere((p) => p.id == '14');
       final lighter = group.heavyItems.firstWhere((p) => p.id == '14');
       final standardResult = ProductConverter.convert(
@@ -108,29 +109,29 @@ void main() {
     test(
         'Excel-derived rebar, angle and stud references match their source rows',
         () {
-      final rebar16 = marketPresetGroups['rebar']!
+      final rebar16 = quickCalculatorPresetGroups['rebar']!
           .lightItems
           .firstWhere((p) => p.id == '16');
       expect(rebar16.kgPerMetre, closeTo(1.58, 1e-12));
       expect(rebar16.kgPerPiece, closeTo(18.95, 1e-12));
-      expect(marketPresetGroups['rebar']!.lightItems, hasLength(14));
+      expect(quickCalculatorPresetGroups['rebar']!.lightItems, hasLength(14));
 
-      final angle30 = marketPresetGroups['angle']!
+      final angle30 = quickCalculatorPresetGroups['angle']!
           .lightItems
           .firstWhere((p) => p.id == '30x30x3');
       expect(angle30.kgPerMetre, closeTo(1.342, 1e-12));
-      expect(marketPresetGroups['angle']!.lightItems, hasLength(38));
+      expect(quickCalculatorPresetGroups['angle']!.lightItems, hasLength(38));
 
-      final stud = marketPresetGroups['stud']!
+      final stud = quickCalculatorPresetGroups['stud']!
           .lightItems
           .firstWhere((p) => p.id == '19x120');
       expect(stud.kgPerPiece, closeTo(0.3, 1e-12));
-      expect(marketPresetGroups['stud']!.lightItems, hasLength(11));
+      expect(quickCalculatorPresetGroups['stud']!.lightItems, hasLength(11));
     });
 
     test('angle and channel preset estimates use explicit table kg per metre',
         () {
-      final angle3 = marketPresetGroups['angle']!
+      final angle3 = quickCalculatorPresetGroups['angle']!
           .lightItems
           .firstWhere((p) => p.id == '30x30x3');
       final angle = ProductConverter.convert(
