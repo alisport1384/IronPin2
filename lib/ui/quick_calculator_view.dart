@@ -6,6 +6,7 @@ import '../domain/market_tables.dart';
 import '../domain/product_converter.dart';
 import '../domain/quick_calculator_tables.dart';
 import '../domain/quick_calculator_excel_catalog.dart';
+import '../domain/workbook_products.dart';
 import 'common.dart';
 
 bool _isQuickDimension(String key) =>
@@ -229,19 +230,7 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
     'tee': 'سپری',
     'unit_item': 'تیرچه / قطعه با وزن هر عدد',
   };
-  static const _workbookProducts = <String, String>{
-    'plate': 'ورق',
-    'cut_plate': 'لچکی مثلثی',
-    'channel': 'ناودانی',
-    'rebar': 'میلگرد',
-    'angle': 'نبشی',
-    'stud': 'گل‌میخ',
-    'beam': 'تیرآهن',
-    'hbeam': 'تیرآهن هاش',
-    'wallpost': 'وال‌پست',
-    'rhs': 'پروفیل / قوطی',
-    'tee': 'سپری',
-  };
+  static const _workbookProducts = workbookProducts;
   Map<String, String> get _visibleProducts =>
       widget.workbookOnly ? _workbookProducts : _products;
 

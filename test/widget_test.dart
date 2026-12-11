@@ -39,7 +39,7 @@ void main() {
     c.dispose();
     await c.store.close();
   });
-  testWidgets('RTL app has all six working tabs and truthful empty state',
+  testWidgets('RTL app has seven working tabs and truthful empty state',
       (t) async {
     t.view.physicalSize = const Size(390, 844);
     t.view.devicePixelRatio = 1;
@@ -49,6 +49,7 @@ void main() {
     await t.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 150)));
     await t.pumpAndSettle();
+    expect(find.text('منابع'), findsOneWidget);
     expect(find.text('قیمت‌ها'), findsOneWidget);
     expect(find.text('نمودار'), findsOneWidget);
     expect(find.text('رنج‌گیری'), findsOneWidget);
@@ -56,6 +57,16 @@ void main() {
     expect(find.text('حساب سریع'), findsOneWidget);
     expect(find.text('اطلاعات'), findsOneWidget);
     expect(find.text('هنوز قیمتی دریافت نشده'), findsOneWidget);
+    await t.tap(find.text('منابع'));
+    await t.pumpAndSettle();
+    expect(find.text('جست‌وجوی منابع'), findsOneWidget);
+    expect(
+        find.text(
+            'برای این کالا هنوز ردیف دریافت‌شده‌ای در آرشیو دستگاه نیست.'),
+        findsOneWidget);
+    await t.tap(find.descendant(
+        of: find.byType(NavigationBar), matching: find.text('قیمت‌ها')));
+    await t.pumpAndSettle();
     final element = t.element(find.byType(NavigationBar));
     expect(Directionality.of(element), TextDirection.rtl);
     await t.tap(find.text('نمودار'));
@@ -84,6 +95,33 @@ void main() {
     expect(find.text('اطلاعات و منابع'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
+  testWidgets(
+      'sources tab filters by calculator product and actual source rows',
+      (t) async {
+    c.quotes = SourceParser.parse(
+        endpoints.first,
+        File('test/fixtures/melal_rebar.html').readAsStringSync(),
+        DateTime.utc(2026, 12, 10));
+    c.filter.windowDays = 0;
+    await t.pumpWidget(IronPinApp(controller: c));
+    await t.pumpAndSettle();
+    await t.tap(find.text('منابع'));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(ChoiceChip, 'میلگرد'));
+    await t.pumpAndSettle();
+    expect(find.text('آهن ملل • میلگرد'), findsOneWidget);
+    expect(find.text('آهن ملل • ورق'), findsNothing);
+    await t.tap(find.text('آهن ملل • میلگرد'));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('source-spec-search')), findsOneWidget);
+    expect(find.textContaining('ردیف‌های منبع'), findsOneWidget);
+    final sourceDate = find.textContaining('تاریخ منبع');
+    await t.scrollUntilVisible(sourceDate, 300,
+        scrollable: find.byType(Scrollable).first);
+    expect(sourceDate, findsWidgets);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets(
       'observed real fixture offers render without overflow on narrow screen',
       (t) async {

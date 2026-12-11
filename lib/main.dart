@@ -10,6 +10,7 @@ import 'data/app_logger.dart';
 import 'domain/market.dart';
 import 'ui/common.dart';
 import 'ui/prices_page.dart';
+import 'ui/sources_page.dart';
 import 'ui/chart_page.dart';
 import 'ui/info_page.dart';
 import 'ui/range_page.dart';
@@ -151,10 +152,10 @@ class MarketHome extends StatefulWidget {
 }
 
 class _MarketHomeState extends State<MarketHome> with WidgetsBindingObserver {
-  int tab = 0;
+  int tab = 1;
   String? chartId;
   Quote? chartQuote;
-  final List<Widget?> _pages = List.filled(6, null);
+  final List<Widget?> _pages = List.filled(7, null);
   bool _retentionOpen = false;
   String? _observedMonth;
   Future<void> _checkRetention() async {
@@ -234,23 +235,24 @@ class _MarketHomeState extends State<MarketHome> with WidgetsBindingObserver {
         }
         // Reuse the exact widget instance for inactive tabs: no eager chart/info builds.
         _pages[tab] = switch (tab) {
-          0 => PricesPage(
+          0 => SourcesPage(c: c),
+          1 => PricesPage(
               c: c,
               onChart: (q) => setState(() {
                     chartId = q.id;
                     chartQuote = q;
-                    tab = 1;
+                    tab = 2;
                   })),
-          1 => ChartPage(c: c, selectedId: chartId, selectedQuote: chartQuote),
-          2 => RangePage(
+          2 => ChartPage(c: c, selectedId: chartId, selectedQuote: chartQuote),
+          3 => RangePage(
               c: c,
               onChart: (q) => setState(() {
                     chartId = q.id;
                     chartQuote = q;
-                    tab = 1;
+                    tab = 2;
                   })),
-          3 => const QuickCalculatorView(workbookOnly: true),
-          4 => const QuickCalculatorView(),
+          4 => const QuickCalculatorView(workbookOnly: true),
+          5 => const QuickCalculatorView(),
           _ => InfoPage(c: c),
         };
         return Scaffold(
@@ -381,6 +383,10 @@ class _MarketHomeState extends State<MarketHome> with WidgetsBindingObserver {
                 setState(() => tab = i);
               },
               destinations: const [
+                NavigationDestination(
+                    icon: Icon(Icons.search_outlined),
+                    selectedIcon: Icon(Icons.search),
+                    label: 'منابع'),
                 NavigationDestination(
                     icon: Icon(Icons.storefront_outlined),
                     selectedIcon: Icon(Icons.storefront),
