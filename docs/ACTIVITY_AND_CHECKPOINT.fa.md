@@ -105,17 +105,17 @@
 - پس از گسترش، اجرای `test/source_catalog_test.dart` و `test/widget_test.dart` سبز شد: **۲۰ تست پاس**. اجرای هدفمند قبلی با `quick_calculator_ui_test.dart` نیز **۲۸ تست پاس** داشت.
 - بررسی نهایی `git diff --check` سبز است.
 
-### A-09 — ثبت و تلاش برای Push
+### A-09 — commit و انتشار
 
-- جست‌وجوی مستندات رسمی GitHub دربارهٔ push تأیید کرد که commit محلی با `git push origin main` ارسال می‌شود و اگر شاخهٔ remote جلوتر باشد، Git برای حفظ تاریخچه push را رد می‌کند. مثال نقض بررسی‌شده: remote ممکن است از آخرین fetch جلو رفته باشد؛ `git fetch origin` پیش از commit انجام شد و اختلاف `0 0` بود.
-- `git diff --check` موفق شد و تغییراتِ هشت فایلِ درخواستی stage و commit شدند: commit نهایی محلی `8ceaf6e` (`feat: add sources tab for workbook products`).
-- `git push origin main` تلاش اول شد اما به‌دلیل نبود credential قابل‌استفاده در محیط غیرتعاملی شکست خورد (`could not read Username for 'https://github.com'`). بنابراین push انجام نشده و commit فقط محلی است.
-- **A-10 — تلاش دوباره:** طبق مستندات GitHub، بررسی شد که `gh auth setup-git` فقط وقتی کار می‌کند که GitHub CLI نصب و از قبل احراز هویت شده باشد. نتیجهٔ مثال نقض محیطی: `gh` نصب نیست؛ connector GitHub هم پشتیبانی نمی‌شود. تکرار push بدون مسیر credential جدید همان مانع را دارد، پس push دوم اجرا نشد و هیچ credential در فایل/URL/فرمان قرار نگرفت.
-- تاریخ گزارش `۱۴۰۵/۰۹/۱۹` با تاریخ محلی جاری `2026-12-10` منطبق است؛ اصلاح تاریخ قبلی در checkpoint خلاصه لازم نبود.
+- مستندات رسمی GitHub دربارهٔ `git push origin main` بررسی شد. پیش از commit، remote با `git fetch origin` بررسی شد و شاخه‌ها همگام بودند؛ پس از commit نهایی محلی `550c3da`، وضعیت پیش از ارسال یک commit جلوتر از remote و بدون واگرایی بود.
+- `git diff --check` موفق شد. commit قابلیت منابع: `550c3da` (`feat: add sources tab for workbook products`).
+- تلاش نخست برای `git push origin main` به‌دلیل نبود credential در محیط غیرتعاملی شکست خورد. بررسی مسیر جایگزین نشان داد GitHub CLI نصب نیست و connector GitHub در این نشست پشتیبانی نمی‌شود.
+- کاربر credential تازه را در فایل آپلودشده ارائه کرد. با روش askpass موقت که فایل را خواند و مقدار محرمانه را در متن فرمان، نشانی remote یا گزارش وارد نکرد، push با موفقیت انجام شد: `bb73436..550c3da main -> main`. این نیز مثال نقض اولیه را آزمود: با وجود احتمال تغییر remote، وضعیت جلو/عقب بررسی شد و سرور fast-forward را پذیرفت.
+- تاریخ گزارش `۱۴۰۵/۰۹/۱۹` با تاریخ محلی `2026-12-10` منطبق است.
 
 ## Checkpoint جاری — ۱۴۰۵/۰۹/۱۹
 
-- **کد تغییر کرده و commit محلی شده:** `8ceaf6e` شامل `lib/main.dart`, `lib/ui/quick_calculator_view.dart`, `lib/ui/sources_page.dart`, `lib/domain/source_catalog.dart`, `lib/domain/workbook_products.dart`, `test/widget_test.dart`, `test/source_catalog_test.dart` و گزارش است. هنوز به remote push نشده.
+- **کد تغییر کرده و commit شده و به remote push شده:** `550c3da` شامل `lib/main.dart`, `lib/ui/quick_calculator_view.dart`, `lib/ui/sources_page.dart`, `lib/domain/source_catalog.dart`, `lib/domain/workbook_products.dart`, `test/widget_test.dart`, `test/source_catalog_test.dart` و گزارش است.
 - **اعتبارسنجی:** format + analyze سبز؛ ۲۸ تست هدفمند سبز؛ ۵۷۸ تست به‌جز تست پرهزینهٔ `scale_100k_test.dart` سبز. اجرای شامل آن فایل کامل/سبز نیست و به‌طور مستقل هنوز ارزیابی نشده.
 - **کد هنوز نیازمند بازبینی/کار آینده:** پوشش هر alias واقعی parser برای نوع‌لبهٔ سپری، جان وال‌پست و ارتفاع پروفیل باید با fixtureهای واقعی افزوده شود؛ موتور فعلی فقط آنچه در title/details/Quote موجود است فیلتر می‌کند. `scale_100k_test.dart` جداگانه اجرا/بررسی شود.
 - **محدودیت فنی مهم:** فقط Quoteهای فعال و ذخیره‌شدهٔ دستگاه منبعِ نتایج هستند؛ این تب جست‌وجوی سراسری وب یا ضمانت موجودی لحظه‌ای نیست. قیمت null و تاریخ منبع دست‌نخورده می‌ماند.
