@@ -153,25 +153,35 @@ void main() {
       home: Scaffold(body: QuickCalculatorView(workbookOnly: true)),
     ));
 
-    expect(find.text('انتخاب ردیف از کاربرگ'), findsOneWidget);
+    expect(find.byIcon(Icons.search), findsOneWidget);
     expect(find.text('استفاده از داده‌های کاربرگ اکسل'), findsNothing);
     expect(find.text('وزن مرجع جدول'), findsNothing);
     expect(find.text('مقادیر ردیف انتخاب‌شده'), findsOneWidget);
     expect(find.textContaining('سانتی‌متر'), findsWidgets);
 
-    await tester.tap(find.byType(DropdownButtonFormField<String>).first);
+    await tester.tap(find.byIcon(Icons.search).first);
     await tester.pumpAndSettle();
+    final searchField = find.byWidgetPredicate((widget) =>
+        widget is TextField &&
+        widget.decoration?.labelText == 'جست‌وجوی نوع، اندازه یا کارخانه');
+    await tester.enterText(searchField, 'ضخامت');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('ضخامت ۰٫۴۰ میلی‌متر'), findsWidgets);
+    await tester.tap(find.byTooltip('بستن'));
+    await tester.pumpAndSettle();
+
     await tester.tap(find.text('میلگرد').last);
     await tester.pumpAndSettle();
-    expect(find.text('طول شاخه'), findsWidgets);
-    expect(find.text('۶ متر'), findsOneWidget);
-    expect(find.text('۱۲ متر'), findsOneWidget);
+    expect(find.text('طول دلخواه شاخه'), findsOneWidget);
     expect(find.text('وزن کل شاخه'), findsOneWidget);
 
-    await tester.tap(find.text('۶ متر'));
+    final lengthField = find.byWidgetPredicate((widget) =>
+        widget is TextField &&
+        widget.decoration?.labelText == 'طول دلخواه شاخه');
+    await tester.enterText(lengthField, '8.5');
     await tester.pumpAndSettle();
     expect(find.text('وزن کل شاخه'), findsOneWidget);
-    expect(find.text('۱٫۳۳۲ کیلوگرم'), findsWidgets);
+    expect(find.text('۱٫۸۸۷ کیلوگرم'), findsWidgets);
     expect(find.textContaining('mm'), findsNothing);
     expect(find.textContaining('kg'), findsNothing);
     expect(tester.takeException(), isNull);
@@ -188,8 +198,6 @@ void main() {
     ));
 
     Future<void> choose(String product) async {
-      await tester.tap(find.byType(DropdownButtonFormField<String>).first);
-      await tester.pumpAndSettle();
       await tester.tap(find.text(product).last);
       await tester.pumpAndSettle();
     }
@@ -208,6 +216,12 @@ void main() {
     expect(find.text('جان'), findsOneWidget);
     expect(find.text('بال'), findsWidgets);
     expect(find.text('وزن کل'), findsOneWidget);
+    final wallpostLength = find.byWidgetPredicate((widget) =>
+        widget is TextField &&
+        widget.decoration?.labelText == 'طول دلخواه وال‌پست');
+    await tester.enterText(wallpostLength, '50');
+    await tester.pumpAndSettle();
+    expect(find.text('۱٫۷۶۵ کیلوگرم'), findsWidgets);
 
     await choose('پروفیل / قوطی');
     expect(find.text('ارتفاع'), findsOneWidget);
@@ -232,12 +246,10 @@ void main() {
       home: Scaffold(body: QuickCalculatorView(workbookOnly: true)),
     ));
 
-    await tester.tap(find.byType(DropdownButtonFormField<String>).first);
-    await tester.pumpAndSettle();
     await tester.tap(find.text('تیرآهن').last);
     await tester.pumpAndSettle();
     expect(find.text('کارخانه'), findsWidgets);
-    final factoryDropdown = find.byType(DropdownButtonFormField<String>).at(1);
+    final factoryDropdown = find.byType(DropdownButtonFormField<String>).first;
     await tester.tap(factoryDropdown);
     await tester.pumpAndSettle();
     await tester.tap(find.text('فایکو').last);
@@ -245,6 +257,37 @@ void main() {
     expect(find.text('فایکو'), findsWidgets);
     expect(find.text('وزن کل شاخه'), findsOneWidget);
     expect(find.textContaining('market:'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('manual plate, manual triangular gusset and workbook stud exist',
+      (tester) async {
+    tester.view.physicalSize = const Size(1000, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(body: QuickCalculatorView(workbookOnly: true)),
+    ));
+
+    await tester.tap(find.text('ورودی دستی'));
+    await tester.pumpAndSettle();
+    expect(find.text('عرض شیت'), findsOneWidget);
+    expect(find.text('طول شیت'), findsOneWidget);
+    expect(find.text('وزن این ردیف: ۳۱٫۴۰۰ کیلوگرم'), findsOneWidget);
+
+    await tester.tap(find.text('لچکی مثلثی').last);
+    await tester.pumpAndSettle();
+    expect(find.text('عرض مستطیل مبنا'), findsOneWidget);
+    expect(find.text('طول مستطیل مبنا'), findsOneWidget);
+    expect(find.textContaining('بر ۲ تقسیم'), findsWidgets);
+    expect(find.text('وزن این ردیف: ۷۸٫۵۰۰ کیلوگرم'), findsOneWidget);
+
+    await tester.tap(find.text('گل‌میخ').last);
+    await tester.pumpAndSettle();
+    expect(find.text('قطر'), findsOneWidget);
+    expect(find.text('طول'), findsOneWidget);
+    expect(find.text('وزن کل هر عدد'), findsOneWidget);
+    expect(find.textContaining('میلی‌متر'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 }

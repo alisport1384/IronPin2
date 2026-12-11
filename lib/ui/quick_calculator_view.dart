@@ -42,7 +42,6 @@ class _QuickItemDraft {
   bool useExcelCatalog = false;
   String? excelPresetId;
   String? excelFactoryFilter;
-  double? selectedExcelLengthM;
   String? presetId;
   final Map<String, TextEditingController> fields = {};
   final Map<String, String> dimensionUnits = {};
@@ -130,11 +129,17 @@ class _QuickItemDraft {
       dimensionUnits['pieceLengthM'] = 'cm';
     }
     if (productId == 'plate') {
-      // Keep the quick tab's familiar sheet defaults, now with explicit units.
+      // Keep the familiar manual sheet inputs in centimetres.
       fields['widthMm']!.text = '۱۰۰';
       fields['pieceLengthM']!.text = '۲۰۰';
       dimensionUnits['widthMm'] = 'cm';
       dimensionUnits['pieceLengthM'] = 'cm';
+    }
+    if (productId == 'cut_plate') {
+      fields['widthMm']!.text = '۱۰۰';
+      fields['lengthMm']!.text = '۲۰۰';
+      dimensionUnits['widthMm'] = 'cm';
+      dimensionUnits['lengthMm'] = 'cm';
     }
     dimensionUnits['threadLengthCm'] = 'cm';
     threadLength.text = '۰';
@@ -142,7 +147,6 @@ class _QuickItemDraft {
     useExcelCatalog = false;
     excelFactoryFilter = null;
     excelPresetId = excelPresets.firstOrNull?.id;
-    selectedExcelLengthM = excelPresets.firstOrNull?.defaultPieceLengthM;
     if (productId == 'channel' && fields['manualKgm'] != null) {
       final firstWeight = excelPresets.firstOrNull?.kgPerMetre;
       if (firstWeight != null) {
@@ -227,9 +231,11 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
   };
   static const _workbookProducts = <String, String>{
     'plate': 'ورق',
+    'cut_plate': 'لچکی مثلثی',
     'channel': 'ناودانی',
     'rebar': 'میلگرد',
     'angle': 'نبشی',
+    'stud': 'گل‌میخ',
     'beam': 'تیرآهن',
     'hbeam': 'تیرآهن هاش',
     'wallpost': 'وال‌پست',
@@ -317,11 +323,10 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
           (item.spec.hasMetres && field.key == 'pieceLengthM');
       final valueFromExcel =
           useExcel && excelSelected.fieldValues.containsKey(field.key);
-      var value = useExcel && field.key == 'pieceLengthM'
-          ? (item.selectedExcelLengthM ??
-              excelSelected.fieldValues['pieceLengthM'] ??
-              excelSelected.defaultPieceLengthM ??
-              field.initial)
+      var value = useExcel &&
+              field.key == 'pieceLengthM' &&
+              _usesBranchLengthChoice(item)
+          ? _read(item.fields[field.key]!, 'طول شاخه')
           : valueFromExcel
               ? excelSelected.fieldValues[field.key]!
               : useTable && !neededForTable
@@ -331,7 +336,9 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
         // The quick-tab bolt model matches rebar: body weight only.
         value = 0;
       }
-      if (_isQuickDimension(field.key) && !valueFromExcel) {
+      if (_isQuickDimension(field.key) &&
+          (!valueFromExcel ||
+              (field.key == 'pieceLengthM' && _usesBranchLengthChoice(item)))) {
         value = _normaliseDimension(item, field.key, value);
       }
       values[field.key] = value;
@@ -355,7 +362,7 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
     if (useExcel) {
       overrideKgm = excelSelected.kgPerMetre;
       final selectedLength =
-          item.selectedExcelLengthM ?? excelSelected.defaultPieceLengthM;
+          values['pieceLengthM'] ?? excelSelected.defaultPieceLengthM;
       final isWorkbookLengthChange = selectedLength != null &&
           excelSelected.defaultPieceLengthM != null &&
           (selectedLength - excelSelected.defaultPieceLengthM!).abs() > 1e-9;
@@ -637,6 +644,7 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
         'beam',
         'channel',
         'hbeam',
+        'wallpost',
         'rebar',
         'rhs',
         'tee'
@@ -717,6 +725,10 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
         return 'جان ${n((at(1) ?? 0) / 10)}، بال '
             '${n((at(2) ?? 0) / 10)}، ضخامت ${n(at(4))} میلی‌متر؛ '
             'طول ${n((at(3) ?? 0) / 10)} سانتی‌متر';
+      case 'stud':
+        return 'قطر ${n(values['diameterMm'], decimals: 0)} میلی‌متر؛ '
+            'طول ${n(values['lengthMm'], decimals: 0)} میلی‌متر؛ '
+            'وزن هر عدد ${n(p.kgPerPiece, decimals: 3)} کیلوگرم';
       case 'rhs':
         final parts = p.id.split(':');
         final type = parts.length > 1
@@ -743,11 +755,19 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
     String cm(double? mm, {int decimals = 2}) =>
         n(mm == null ? null : mm / 10, decimals: decimals);
     final values = p.fieldValues;
-    final length = item.selectedExcelLengthM ?? p.defaultPieceLengthM;
-    final weight = p.kgPerMetre != null && length != null
-        ? (p.kgPerPiece != null && p.defaultPieceLengthM == length
-            ? p.kgPerPiece!
-            : p.kgPerMetre! * length)
+    final editableLength = _usesBranchLengthChoice(item);
+    final enteredLength = number(item.fields['pieceLengthM']?.text ?? '');
+    final length = editableLength
+        ? item.productId == 'wallpost'
+            ? (enteredLength == null ? null : enteredLength / 100)
+            : enteredLength
+        : p.defaultPieceLengthM;
+    final weight = editableLength
+        ? (length == null
+            ? null
+            : p.kgPerMetre != null && p.defaultPieceLengthM == length
+                ? p.kgPerPiece
+                : (p.kgPerMetre ?? 0) * length)
         : p.kgPerPiece;
     final weightText = '${n(weight, decimals: 3)} کیلوگرم';
     switch (item.productId) {
@@ -855,9 +875,17 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
           const MapEntry('جنس', 'در کاربرگ ثبت نشده'),
           MapEntry('جان', '${cm(at(1))} سانتی‌متر'),
           MapEntry('بال', '${cm(at(2))} سانتی‌متر'),
-          MapEntry('طول', '${cm(at(3))} سانتی‌متر'),
+          MapEntry(
+              'طول', '${n(enteredLength ?? ((at(3) ?? 0) / 10))} سانتی‌متر'),
           MapEntry('ضخامت', '${n(at(4))} میلی‌متر'),
           MapEntry('وزن کل', weightText),
+        ];
+      case 'stud':
+        return [
+          const MapEntry('نوع', 'گل‌میخ'),
+          MapEntry('قطر', '${n(values['diameterMm'], decimals: 0)} میلی‌متر'),
+          MapEntry('طول', '${n(values['lengthMm'], decimals: 0)} میلی‌متر'),
+          MapEntry('وزن کل هر عدد', weightText),
         ];
       case 'rhs':
         final parts = p.id.split(':');
@@ -928,6 +956,15 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
         ),
       );
 
+  void _restoreManualSheetDefaults(_QuickItemDraft item) {
+    if (item.productId != 'plate') return;
+    item.fields['thicknessMm']!.text = '۲';
+    item.fields['widthMm']!.text = '۱۰۰';
+    item.fields['pieceLengthM']!.text = '۲۰۰';
+    item.dimensionUnits['widthMm'] = 'cm';
+    item.dimensionUnits['pieceLengthM'] = 'cm';
+  }
+
   void _applyExcelPreset(
       _QuickItemDraft item, QuickCalculatorExcelPreset? preset) {
     if (preset == null) return;
@@ -939,7 +976,6 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
       }
     }
     final length = preset.defaultPieceLengthM;
-    item.selectedExcelLengthM = length;
     if (length != null && item.fields['pieceLengthM'] != null) {
       item.fields['pieceLengthM']!.text = fmt(length, decimals: 3);
     }
@@ -973,11 +1009,155 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
     }
   }
 
+  Widget _workbookRowPicker(
+      _QuickItemDraft item, QuickCalculatorExcelPreset chosen) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(
+          alignment: Alignment.centerRight,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          minimumSize: const Size(0, 42),
+        ),
+        icon: const Icon(Icons.search, size: 18),
+        label: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('ردیف کاربرگ',
+                style: TextStyle(fontSize: 10, color: muted)),
+            Text(
+              _excelOptionLabel(item, chosen),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.start,
+              style: const TextStyle(fontSize: 12),
+            ),
+          ],
+        ),
+        onPressed: () async {
+          var query = '';
+          final id = await showDialog<String>(
+            context: context,
+            builder: (dialogContext) => StatefulBuilder(
+              builder: (dialogContext, setDialogState) {
+                final matches = item.visibleExcelPresets.where((preset) {
+                  return query.isEmpty ||
+                      _excelOptionLabel(item, preset)
+                          .toLowerCase()
+                          .contains(query);
+                }).toList(growable: false);
+                return Dialog(
+                  child: SizedBox(
+                    width: MediaQuery.sizeOf(dialogContext).width * 0.9,
+                    height: MediaQuery.sizeOf(dialogContext).height * 0.65,
+                    child: Column(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+                          child: Row(children: [
+                            const Expanded(
+                              child: Text('انتخاب از کاربرگ',
+                                  style: TextStyle(
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.bold)),
+                            ),
+                            IconButton(
+                              tooltip: 'بستن',
+                              onPressed: () => Navigator.pop(dialogContext),
+                              icon: const Icon(Icons.close),
+                            ),
+                          ]),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          child: TextField(
+                            autofocus: true,
+                            decoration: const InputDecoration(
+                              prefixIcon: Icon(Icons.search),
+                              labelText: 'جست‌وجوی نوع، اندازه یا کارخانه',
+                              isDense: true,
+                            ),
+                            onChanged: (value) => setDialogState(() {
+                              query = value.trim().toLowerCase();
+                            }),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.all(10),
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                                'تعداد نتیجه: ${fmt(matches.length, decimals: 0)}',
+                                style: const TextStyle(
+                                    fontSize: 11, color: muted)),
+                          ),
+                        ),
+                        Expanded(
+                          child: matches.isEmpty
+                              ? const Center(child: Text('موردی پیدا نشد'))
+                              : ListView.builder(
+                                  itemCount: matches.length,
+                                  itemBuilder: (context, index) {
+                                    final preset = matches[index];
+                                    return ListTile(
+                                      dense: true,
+                                      visualDensity: VisualDensity.compact,
+                                      title: Text(
+                                        _excelOptionLabel(item, preset),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 12),
+                                      ),
+                                      onTap: () => Navigator.pop(
+                                          dialogContext, preset.id),
+                                    );
+                                  },
+                                ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          );
+          if (id != null && mounted) {
+            setState(() {
+              item.excelPresetId = id;
+              _applyExcelPreset(item, item.excelPreset);
+            });
+          }
+        },
+      ),
+    );
+  }
+
   Widget _excelCatalogControls(_QuickItemDraft item) {
     final options = item.excelPresets;
     if (options.isEmpty) return const SizedBox.shrink();
     final chosen = item.excelPreset;
     final children = <Widget>[];
+    if (widget.workbookOnly && item.productId == 'plate') {
+      children.add(Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: SegmentedButton<bool>(
+          segments: const [
+            ButtonSegment<bool>(value: true, label: Text('کاربرگ')),
+            ButtonSegment<bool>(value: false, label: Text('ورودی دستی')),
+          ],
+          selected: {item.useExcelCatalog},
+          onSelectionChanged: (values) => setState(() {
+            item.useExcelCatalog = values.first;
+            if (item.useExcelCatalog) {
+              _applyExcelPreset(item, item.excelPreset);
+            } else {
+              _restoreManualSheetDefaults(item);
+            }
+          }),
+        ),
+      ));
+    }
     if (!widget.workbookOnly) {
       children.add(SwitchListTile(
         contentPadding: EdgeInsets.zero,
@@ -1011,48 +1191,36 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
           }),
         ));
       }
-      children.add(_select<String>(
-        label: 'انتخاب ردیف از کاربرگ',
-        value: chosen.id,
-        options: {
-          for (final p in item.visibleExcelPresets)
-            p.id: _excelOptionLabel(item, p),
-        },
-        onChanged: (id) => setState(() {
-          item.excelPresetId = id;
-          _applyExcelPreset(item, item.excelPreset);
-        }),
-      ));
-      if (widget.workbookOnly &&
-          _usesBranchLengthChoice(item) &&
-          chosen.kgPerMetre != null) {
-        final selectedLength =
-            item.selectedExcelLengthM ?? chosen.defaultPieceLengthM ?? 6.0;
+      if (widget.workbookOnly) {
+        children.add(_workbookRowPicker(item, chosen));
+      } else {
+        children.add(_select<String>(
+          label: 'انتخاب ردیف از کاربرگ',
+          value: chosen.id,
+          options: {
+            for (final p in item.visibleExcelPresets)
+              p.id: _excelOptionLabel(item, p),
+          },
+          onChanged: (id) => setState(() {
+            item.excelPresetId = id;
+            _applyExcelPreset(item, item.excelPreset);
+          }),
+        ));
+      }
+      if (widget.workbookOnly && _usesBranchLengthChoice(item)) {
         children.add(Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Padding(
-                padding: EdgeInsets.only(bottom: 6),
-                child: Text('طول شاخه',
-                    style: TextStyle(fontWeight: FontWeight.w600)),
-              ),
-              SegmentedButton<double>(
-                segments: const [
-                  ButtonSegment<double>(value: 6, label: Text('۶ متر')),
-                  ButtonSegment<double>(value: 12, label: Text('۱۲ متر')),
-                ],
-                selected: {selectedLength},
-                onSelectionChanged: (values) => setState(() {
-                  item.selectedExcelLengthM = values.first;
-                  final lengthField = item.fields['pieceLengthM'];
-                  if (lengthField != null) {
-                    lengthField.text = fmt(values.first, decimals: 0);
-                  }
-                }),
-              ),
-            ],
+          padding: const EdgeInsets.only(bottom: 8),
+          child: TextField(
+            controller: item.fields['pieceLengthM'],
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: item.productId == 'wallpost'
+                  ? 'طول دلخواه وال‌پست'
+                  : 'طول دلخواه شاخه',
+              suffixText: item.productId == 'wallpost' ? 'سانتی‌متر' : 'متر',
+              isDense: true,
+            ),
+            onChanged: (_) => setState(() {}),
           ),
         ));
       }
@@ -1110,6 +1278,44 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
     ]);
   }
 
+  void _changeItemProduct(_QuickItemDraft item, String productId) {
+    item.changeProduct(productId);
+    if (widget.workbookOnly) {
+      item.useTable = false;
+      item.useExcelCatalog = productId != 'cut_plate';
+      if (item.useExcelCatalog) {
+        _applyExcelPreset(item, item.excelPreset);
+      }
+    }
+  }
+
+  Widget _workbookProductPicker(_QuickItemDraft item) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Wrap(
+          spacing: 4,
+          runSpacing: 1,
+          children: _workbookProducts.entries.map((entry) {
+            final selected = item.productId == entry.key;
+            return ChoiceChip(
+              label: Text(entry.value,
+                  style: const TextStyle(fontSize: 12),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis),
+              selected: selected,
+              visualDensity: VisualDensity.compact,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              padding: const EdgeInsets.symmetric(horizontal: 5),
+              labelPadding: const EdgeInsets.symmetric(horizontal: 3),
+              onSelected: (value) {
+                if (value && !selected) {
+                  setState(() => _changeItemProduct(item, entry.key));
+                }
+              },
+            );
+          }).toList(),
+        ),
+      );
+
   Widget _itemCard(_QuickItemDraft item, int index) {
     _QuickItemEvaluation? evaluation;
     String? error;
@@ -1125,7 +1331,9 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
     final usesPreset =
         (item.useTable && item.preset != null) || usesExcelPreset;
     final fieldsToShow = item.spec.fields.where((f) {
-      if (widget.workbookOnly || usesExcelPreset) return false;
+      if ((widget.workbookOnly && item.useExcelCatalog) || usesExcelPreset) {
+        return false;
+      }
       if (item.productId == 'channel') {
         return f.key == 'pieceLengthM';
       }
@@ -1140,17 +1348,20 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
     }).toList();
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 14),
+      margin: EdgeInsets.only(bottom: widget.workbookOnly ? 8 : 14),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.all(widget.workbookOnly ? 10 : 16),
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            CircleAvatar(radius: 15, child: Text(fmt(index + 1))),
-            const SizedBox(width: 8),
-            const Expanded(
-                child: Text('قلم فولادی',
-                    style: TextStyle(fontWeight: FontWeight.bold))),
+            CircleAvatar(
+                radius: widget.workbookOnly ? 12 : 15,
+                child: Text(fmt(index + 1))),
+            const SizedBox(width: 7),
+            Expanded(
+                child: Text(
+                    widget.workbookOnly ? 'کالای انتخاب‌شده' : 'قلم فولادی',
+                    style: const TextStyle(fontWeight: FontWeight.bold))),
             if (_items.length > 1)
               IconButton(
                 tooltip: 'حذف قلم',
@@ -1161,19 +1372,15 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
                 icon: const Icon(Icons.delete_outline),
               ),
           ]),
-          _select<String>(
-            label: 'نوع کالا',
-            value: item.productId,
-            options: _visibleProducts,
-            onChanged: (v) => setState(() {
-              item.changeProduct(v);
-              if (widget.workbookOnly) {
-                item.useExcelCatalog = true;
-                item.useTable = false;
-                _applyExcelPreset(item, item.excelPreset);
-              }
-            }),
-          ),
+          if (widget.workbookOnly)
+            _workbookProductPicker(item)
+          else
+            _select<String>(
+              label: 'نوع کالا',
+              value: item.productId,
+              options: _visibleProducts,
+              onChanged: (v) => setState(() => _changeItemProduct(item, v)),
+            ),
           if (!widget.workbookOnly && item.presetGroup != null)
             _presetControls(item),
           _excelCatalogControls(item),
@@ -1183,7 +1390,7 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
           if (!widget.workbookOnly && item.productId == 'wallpost')
             infoBox('فرض مقطع وال‌پست',
                 'این محاسبه برای ورق خم‌شده است و عرض بازشده (مجموع جان و بال‌ها) را می‌خواهد؛ برای U/قوطی، مقطع واقعی یا وزن هر متر را وارد کنید.'),
-          if (!widget.workbookOnly && item.productId == 'cut_plate')
+          if (item.productId == 'cut_plate')
             infoBox('قاعده محاسبه',
                 'ابعاد را مثل یک ورق مستطیلی وارد کنید؛ وزن ورق کامل با همان روش محاسبه و سپس بر ۲ تقسیم می‌شود.'),
           if (!widget.workbookOnly &&
@@ -1201,11 +1408,16 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
               _dimensionField(
                 item,
                 f.key,
-                item.productId == 'plate' && f.key == 'widthMm'
-                    ? 'عرض شیت'
-                    : item.productId == 'plate' && f.key == 'pieceLengthM'
-                        ? 'طول شیت'
-                        : f.label,
+                (item.productId == 'plate' || item.productId == 'cut_plate') &&
+                        f.key == 'widthMm'
+                    ? (item.productId == 'cut_plate'
+                        ? 'عرض مستطیل مبنا'
+                        : 'عرض شیت')
+                    : item.productId == 'cut_plate' && f.key == 'lengthMm'
+                        ? 'طول مستطیل مبنا'
+                        : item.productId == 'plate' && f.key == 'pieceLengthM'
+                            ? 'طول شیت'
+                            : f.label,
                 item.fields[f.key]!,
               )
             else
@@ -1236,9 +1448,10 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
                   ? 'تعداد شاخه / برگ / قطعه'
                   : 'تعداد ${item.spec.pieceLabel} (پیش‌فرض ۱)',
               item.count),
-          _numberField('قیمت پایه هر کیلو (تومان؛ اختیاری)', item.pricePerKg,
-              helper:
-                  'نرخ را خودتان وارد کنید؛ قیمت بازار به‌طور خودکار حدس زده نمی‌شود.'),
+          if (!widget.workbookOnly)
+            _numberField('قیمت پایه هر کیلو (تومان؛ اختیاری)', item.pricePerKg,
+                helper:
+                    'نرخ را خودتان وارد کنید؛ قیمت بازار به‌طور خودکار حدس زده نمی‌شود.'),
           if (evaluation != null) ...[
             Container(
               decoration: BoxDecoration(
@@ -1256,7 +1469,7 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
                     Text(
                         'وزن هر ${item.spec.pieceLabel}: ${fmt(evaluation.conversion.kgPerPiece, decimals: 3)} کیلوگرم',
                         style: const TextStyle(fontSize: 12)),
-                    if (!widget.workbookOnly)
+                    if (!widget.workbookOnly || !item.useExcelCatalog)
                       Text(evaluation.formula,
                           style: const TextStyle(fontSize: 11, color: muted)),
                     if (!widget.workbookOnly &&
@@ -1274,40 +1487,68 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
             ),
           ] else if (error != null)
             infoBox('ورودی نامعتبر', error, color: Colors.red),
-          const Divider(height: 28),
-          const Row(children: [
-            Expanded(
-                child: Text('عملیات و خدمات همین قلم',
-                    style: TextStyle(fontWeight: FontWeight.bold))),
-            Icon(Icons.build_outlined, size: 18, color: muted),
-          ]),
-          const SizedBox(height: 7),
-          Wrap(spacing: 6, runSpacing: 2, children: [
-            ActionChip(
-                label: const Text('+ برش'),
-                onPressed: () => _addService(item, 'برش', 'piece')),
-            ActionChip(
-                label: const Text('+ رزوه و خم'),
-                onPressed: () => _addService(item, 'رزوه و خم', 'piece')),
-            ActionChip(
-                label: const Text('+ پانچ'),
-                onPressed: () => _addService(item, 'پانچ', 'manual')),
-            ActionChip(
-                label: const Text('+ لیزر'),
-                onPressed: () => _addService(
-                    item, 'لیزر', item.spec.hasMetres ? 'm' : 'piece')),
-            ActionChip(
-                label: const Text('+ دریل'),
-                onPressed: () => _addService(item, 'دریل', 'manual')),
-            ActionChip(
-                label: const Text('+ خدمت دلخواه'),
-                onPressed: () => _addService(item, 'سایر خدمات', 'manual')),
-          ]),
-          for (final service in item.services) _serviceCard(item, service),
+          if (widget.workbookOnly)
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: EdgeInsets.zero,
+              visualDensity: VisualDensity.compact,
+              title: const Text('قیمت و خدمات',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              children: [
+                _numberField(
+                    'قیمت پایه هر کیلو (تومان؛ اختیاری)', item.pricePerKg),
+                _serviceControls(item),
+              ],
+            )
+          else ...[
+            const Divider(height: 28),
+            const Row(children: [
+              Expanded(
+                  child: Text('عملیات و خدمات همین قلم',
+                      style: TextStyle(fontWeight: FontWeight.bold))),
+              Icon(Icons.build_outlined, size: 18, color: muted),
+            ]),
+            const SizedBox(height: 7),
+            _serviceControls(item),
+          ],
         ]),
       ),
     );
   }
+
+  Widget _serviceControls(_QuickItemDraft item) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(spacing: 5, runSpacing: 0, children: [
+            ActionChip(
+                visualDensity: VisualDensity.compact,
+                label: const Text('+ برش'),
+                onPressed: () => _addService(item, 'برش', 'piece')),
+            ActionChip(
+                visualDensity: VisualDensity.compact,
+                label: const Text('+ رزوه و خم'),
+                onPressed: () => _addService(item, 'رزوه و خم', 'piece')),
+            ActionChip(
+                visualDensity: VisualDensity.compact,
+                label: const Text('+ پانچ'),
+                onPressed: () => _addService(item, 'پانچ', 'manual')),
+            ActionChip(
+                visualDensity: VisualDensity.compact,
+                label: const Text('+ لیزر'),
+                onPressed: () => _addService(
+                    item, 'لیزر', item.spec.hasMetres ? 'm' : 'piece')),
+            ActionChip(
+                visualDensity: VisualDensity.compact,
+                label: const Text('+ دریل'),
+                onPressed: () => _addService(item, 'دریل', 'manual')),
+            ActionChip(
+                visualDensity: VisualDensity.compact,
+                label: const Text('+ خدمت دلخواه'),
+                onPressed: () => _addService(item, 'سایر خدمات', 'manual')),
+          ]),
+          for (final service in item.services) _serviceCard(item, service),
+        ],
+      );
 
   Widget _serviceCard(_QuickItemDraft item, _QuickServiceDraft service) {
     final unitLabels = <String, String>{
@@ -1540,7 +1781,14 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
             'ابعاد و وزن‌های مرجع با منبع/فرض در هر قلم مشخص‌اند. نتیجه برآورد نظری است و وزن باسکول یا فاکتور کارخانه برای تسویه اولویت دارد.'),
       for (var i = 0; i < _items.length; i++) _itemCard(_items[i], i),
       OutlinedButton.icon(
-        onPressed: () => setState(() => _items.add(_QuickItemDraft('rebar'))),
+        onPressed: () => setState(() {
+          final item = _QuickItemDraft('rebar');
+          if (widget.workbookOnly) {
+            item.useExcelCatalog = true;
+            _applyExcelPreset(item, item.excelPreset);
+          }
+          _items.add(item);
+        }),
         icon: const Icon(Icons.add),
         label: const Text('افزودن قلم'),
       ),

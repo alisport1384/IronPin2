@@ -64,8 +64,8 @@ void main() {
     await t.tap(find.text('ماشین حساب'));
     await t.pumpAndSettle();
     expect(find.byType(QuickCalculatorView), findsOneWidget);
-    expect(find.text('نوع کالا'), findsOneWidget);
-    expect(find.text('انتخاب ردیف از کاربرگ'), findsOneWidget);
+    expect(find.text('ورق'), findsOneWidget);
+    expect(find.byIcon(Icons.search), findsOneWidget);
     expect(find.text('انتخاب از داده‌های کاربرگ اکسل'), findsNothing);
     await t.tap(find.text('حساب سریع').last);
     await t.pumpAndSettle();
@@ -173,7 +173,8 @@ void main() {
     await t.tap(find.text('ماشین حساب'));
     await t.pumpAndSettle();
     expect(find.byType(QuickCalculatorView), findsOneWidget);
-    expect(find.text('نوع کالا'), findsOneWidget);
+    expect(find.text('ورق'), findsOneWidget);
+    expect(find.byIcon(Icons.search), findsOneWidget);
 
     await t.tap(find.text('حساب سریع').last);
     await t.pumpAndSettle();
