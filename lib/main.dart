@@ -11,7 +11,6 @@ import 'domain/market.dart';
 import 'ui/common.dart';
 import 'ui/prices_page.dart';
 import 'ui/chart_page.dart';
-import 'ui/calculator_page.dart';
 import 'ui/info_page.dart';
 import 'ui/range_page.dart';
 import 'ui/quick_calculator_view.dart';
@@ -250,7 +249,7 @@ class _MarketHomeState extends State<MarketHome> with WidgetsBindingObserver {
                     chartQuote = q;
                     tab = 1;
                   })),
-          3 => CalculatorPage(city: c.selectedCity),
+          3 => const QuickCalculatorView(),
           4 => const QuickCalculatorView(),
           _ => InfoPage(c: c),
         };

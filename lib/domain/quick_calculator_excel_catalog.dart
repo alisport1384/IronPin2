@@ -9,6 +9,14 @@ class QuickCalculatorExcelPreset {
   final double? areaPerPieceM2;
   final String sourceNote;
 
+  /// Workbook manufacturer for rows in the market-sample sheet, if present.
+  String? get manufacturer {
+    final parts = label.split(' | ');
+    return parts.length > 2 && parts.first.trim() == 'نمونه بازار'
+        ? parts[1].trim()
+        : null;
+  }
+
   const QuickCalculatorExcelPreset({
     required this.id,
     required this.label,

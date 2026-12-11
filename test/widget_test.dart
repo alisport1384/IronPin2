@@ -12,6 +12,7 @@ import 'package:ironpin/data/controller.dart';
 import 'package:ironpin/data/store.dart';
 import 'package:ironpin/data/sources.dart';
 import 'package:ironpin/ui/calculator_page.dart';
+import 'package:ironpin/ui/quick_calculator_view.dart';
 import 'package:ironpin/domain/market.dart';
 import 'package:ironpin/ui/chart_page.dart';
 
@@ -62,9 +63,12 @@ void main() {
     expect(find.text('سری قابل نمایش وجود ندارد'), findsOneWidget);
     await t.tap(find.text('ماشین حساب'));
     await t.pumpAndSettle();
-    expect(find.text('ماشین حساب و تبدیل واحد'), findsOneWidget);
-    await t.tap(find.text('حساب سریع'));
+    expect(find.byType(QuickCalculatorView), findsOneWidget);
+    expect(find.text('نوع قلم'), findsOneWidget);
+    await t.tap(find.text('حساب سریع').last);
     await t.pumpAndSettle();
+    expect(find.byType(QuickCalculatorView, skipOffstage: false),
+        findsNWidgets(2));
     final quickWeight = find.textContaining('وزن این ردیف: ۳۱٫۴۰۰ کیلوگرم');
     await t.scrollUntilVisible(quickWeight, 400,
         scrollable: find.byType(Scrollable).first);
@@ -159,24 +163,20 @@ void main() {
     expect(find.textContaining('ورق ۱۰ میل'), findsWidgets);
     expect(t.takeException(), isNull);
   });
-  testWidgets('simple calculator hides density and preserves input across tabs',
+  testWidgets('calculator tab is a separate copy of the quick estimator',
       (t) async {
     await t.pumpWidget(IronPinApp(controller: c));
     await t.pumpAndSettle();
     await t.tap(find.text('ماشین حساب'));
     await t.pumpAndSettle();
-    await t.tap(find.text('فرمولی کلاسیک'));
+    expect(find.byType(QuickCalculatorView), findsOneWidget);
+    expect(find.text('نوع قلم'), findsOneWidget);
+
+    await t.tap(find.text('حساب سریع').last);
     await t.pumpAndSettle();
-    expect(find.text('۱. چه کالایی داری؟'), findsOneWidget);
-    expect(find.text('چگالی (کیلوگرم بر مترمکعب)'), findsNothing);
-    final first = find.byType(TextField).first;
-    await t.enterText(first, '20');
-    await t.tap(find.text('قیمت‌ها'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('ماشین حساب'));
-    await t.pumpAndSettle();
-    expect((t.widget<TextField>(find.byType(TextField).first)).controller!.text,
-        '20');
+    expect(find.byType(QuickCalculatorView, skipOffstage: false),
+        findsNWidgets(2));
+    expect(find.text('نوع قلم'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 

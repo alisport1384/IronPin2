@@ -41,6 +41,7 @@ class _QuickItemDraft {
   bool useTable = false;
   bool useExcelCatalog = false;
   String? excelPresetId;
+  String? excelFactoryFilter;
   String? presetId;
   final Map<String, TextEditingController> fields = {};
   final Map<String, String> dimensionUnits = {};
@@ -59,9 +60,21 @@ class _QuickItemDraft {
       quickCalculatorPresetGroups[productId] ?? marketPresetGroups[productId];
   List<QuickCalculatorExcelPreset> get excelPresets =>
       quickCalculatorExcelPresets[productId] ?? const [];
+  List<String> get excelFactories => excelPresets
+      .map((p) => p.manufacturer)
+      .whereType<String>()
+      .toSet()
+      .toList()
+    ..sort();
+  List<QuickCalculatorExcelPreset> get visibleExcelPresets =>
+      excelFactoryFilter == null
+          ? excelPresets
+          : excelPresets
+              .where((p) => p.manufacturer == excelFactoryFilter)
+              .toList();
   QuickCalculatorExcelPreset? get excelPreset =>
-      excelPresets.where((p) => p.id == excelPresetId).firstOrNull ??
-      (excelPresets.isEmpty ? null : excelPresets.first);
+      visibleExcelPresets.where((p) => p.id == excelPresetId).firstOrNull ??
+      (visibleExcelPresets.isEmpty ? null : visibleExcelPresets.first);
 
   List<MarketPresetItem> get presets {
     final group = presetGroup;
@@ -106,6 +119,15 @@ class _QuickItemDraft {
         dimensionUnits[f.key] = f.key == 'pieceLengthM' ? 'm' : 'mm';
       }
     }
+    if (productId == 'channel') {
+      fields['manualKgm'] = TextEditingController();
+    }
+    if (productId == 'wallpost') {
+      fields['webWidthCm'] = TextEditingController(text: '۱۰٫۵');
+      fields['flangeWidthCm'] = TextEditingController(text: '۶');
+      fields['pieceLengthM']!.text = '۳۰۰';
+      dimensionUnits['pieceLengthM'] = 'cm';
+    }
     if (productId == 'plate') {
       // Keep the quick tab's familiar sheet defaults, now with explicit units.
       fields['widthMm']!.text = '۱۰۰';
@@ -117,7 +139,14 @@ class _QuickItemDraft {
     threadLength.text = '۰';
     final group = presetGroup;
     useExcelCatalog = false;
+    excelFactoryFilter = null;
     excelPresetId = excelPresets.firstOrNull?.id;
+    if (productId == 'channel' && fields['manualKgm'] != null) {
+      final firstWeight = excelPresets.firstOrNull?.kgPerMetre;
+      if (firstWeight != null) {
+        fields['manualKgm']!.text = fmt(firstWeight, decimals: 4);
+      }
+    }
     useTable = const {'angle', 'channel', 'rebar', 'stud', 'beam'}
             .contains(productId) &&
         group != null &&
@@ -157,7 +186,9 @@ class _QuickItemEvaluation {
   final ProductConversionResult conversion;
   final OrderCostResult? cost;
   final String formula;
-  const _QuickItemEvaluation(this.conversion, this.cost, this.formula);
+  final String? workbookComparison;
+  const _QuickItemEvaluation(
+      this.conversion, this.cost, this.formula, this.workbookComparison);
 }
 
 /// Quick multi-line steel estimator. Uses the calculator's established product
@@ -219,6 +250,35 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
     );
   }
 
+  String _formulaDescription(_QuickItemDraft item) => switch (item.productId) {
+        'cut_plate' =>
+          'لچکی: وزن ورق مستطیلی با همین ابعاد و چگالی ۷۸۵۰ محاسبه و بر ۲ تقسیم می‌شود.',
+        'plate' =>
+          'ورق: kg = ضخامت(mm) × عرض(m) × طول(m) × ۷٫۸۵؛ معادل چگالی فولاد ۷۸۵۰ kg/m³.',
+        'rebar' =>
+          'میلگرد: kg/m = ۰٫۰۰۶۱۷ × قطر(mm)²؛ وزن شاخه = kg/m × طول(m). این همان ضریب مرجع ذکرشده در workbook است.',
+        'angle' =>
+          'نبشی: kg/m = ۰٫۰۰۷۸۵ × ضخامت(mm) × (بال۱ + بال۲ − ضخامت)(mm)؛ وزن شاخه = kg/m × طول(m). شعاع گوشه نادیده گرفته می‌شود.',
+        'channel' =>
+          'ناودانی: kg/شاخه = وزن مرجع هر متر (kg/m) × طول شاخه(m). برای UPN/UPE و سبک/سنگین، kg/m باید از مرجع همان سری/کارخانه بیاید؛ ارتفاع تنها کافی نیست.',
+        'beam' ||
+        'hbeam' =>
+          'تیرآهن: kg/شاخه = وزن مرجع کارخانه یا استاندارد (kg/m) × طول شاخه(m). سری و سایز تعیین‌کنندهٔ انتخاب وزن مرجع‌اند.',
+        'rhs' =>
+          'قوطی: kg/m = [عرض×ارتفاع − (عرض−۲t)(ارتفاع−۲t)](mm²) × ۰٫۰۰۷۸۵؛ وزن شاخه = kg/m × طول(m). گوشه‌ها ساده فرض می‌شوند.',
+        'wallpost' =>
+          'وال‌پست ورقی: kg = ضخامت(mm) × (جان + ۲×بال)(cm) × طول(cm) × ۰٫۰۰۰۷۸۵؛ بدون برگشت، سوراخ و اثر خم.',
+        'tee' =>
+          'سپری: kg/m = [جان×ارتفاع + بال×ضخامت‌بال − جان×ضخامت‌بال](mm²) × ۰٫۰۰۷۸۵؛ وزن شاخه = kg/m × طول(m).',
+        'unit_item' =>
+          'قطعه/تیرچه: وزن کل = وزن هر عدد (kg) × تعداد؛ تیرچه یک بازهٔ تقریبی و وابسته به طراحی دارد.',
+        'stud' =>
+          'گل‌میخ: برآورد هندسی از ابعاد بدنه/سر و چگالی ۷۸۵۰ kg/m³؛ وزن سازنده یا باسکول برای خرید معتبرتر است.',
+        'ghameh' =>
+          'بلت: وزن بدنه از میلگرد محاسبه و کاهش حجم رزوهٔ برشی متریک به‌طور تقریبی از آن کم می‌شود.',
+        _ => item.spec.note,
+      };
+
   _QuickItemEvaluation _evaluate(_QuickItemDraft item) {
     final selected = item.preset;
     final excelSelected = item.useExcelCatalog ? item.excelPreset : null;
@@ -244,6 +304,15 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
       }
       values[field.key] = value;
     }
+    if (item.productId == 'wallpost' && !useExcel) {
+      final webCm = _read(item.fields['webWidthCm']!, 'جان وال‌پست');
+      final flangeCm = _read(item.fields['flangeWidthCm']!, 'بال وال‌پست');
+      values['widthMm'] = (webCm + 2 * flangeCm) * 10;
+    }
+    if (item.productId == 'channel' && !useExcel && !useTable) {
+      values['kgPerMetre'] =
+          _read(item.fields['manualKgm']!, 'وزن مرجع هر متر ناودانی');
+    }
     final qty = _read(item.count, 'تعداد');
     if (qty <= 0 || qty != qty.roundToDouble()) {
       throw const FormatException('تعداد هر ردیف باید عدد صحیح و مثبت باشد.');
@@ -262,6 +331,12 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
       if (overrideKgm == null && overrideKgPiece == null) {
         throw const FormatException('برای این ردیف وزن مرجع جدول موجود نیست.');
       }
+    } else if (item.productId == 'channel') {
+      overrideKgm = values['kgPerMetre'];
+    } else if (item.productId == 'rebar') {
+      // The workbook's stated standard is 0.00617 × diameter², not the
+      // exact circular-area formula. Match that convention in quick/manual mode.
+      overrideKgm = 0.00617 * values['diameterMm']! * values['diameterMm']!;
     }
 
     var result = ProductConverter.convert(
@@ -298,11 +373,13 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
       );
     }
 
-    var formula = useExcel
-        ? 'مرجع اکسل (جدا از وزن نظری هندسی): ${excelSelected.label}. ${excelSelected.sourceNote}'
-        : item.useTable && selected != null
-            ? 'مرجع جدول: ${selected.label}'
-            : item.spec.note;
+    var formula = _formulaDescription(item);
+    if (useExcel) {
+      formula +=
+          '\n\nمرجع اکسل (جدا از وزن نظری هندسی): ${excelSelected.label}. ${excelSelected.sourceNote}';
+    } else if (item.useTable && selected != null) {
+      formula += '\n\nمرجع جدول: ${selected.label}';
+    }
 
     if (item.productId == 'ghameh') {
       final threadLengthCm = _normaliseDimension(
@@ -350,26 +427,6 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
           'فرض: گام رزوه متریک درشت و کاهش از قطر اسمی تا ریشه؛ رزوه رول‌شده وزن مشابه بدنه دارد.';
     }
 
-    if (item.productId == 'cut_plate') {
-      formula =
-          'لچکی: وزن ورق مستطیلی با همین ضخامت، عرض و طول محاسبه و بر ۲ تقسیم می‌شود؛ چگالی ۷٬۸۵۰ kg/m³.';
-    } else if (item.productId == 'plate') {
-      formula =
-          'وزن ورق از ضخامت × عرض × طول و چگالی ۷٬۸۵۰ kg/m³؛ واحدهای طول و عرض به‌صورت خودکار تبدیل می‌شوند.';
-    } else if (item.productId == 'rebar' && !item.useTable) {
-      formula =
-          'میلگرد: سطح مقطع دایره × طول × چگالی فولاد؛ طول پیش‌فرض شاخه ۶ متر است.';
-    } else if (item.productId == 'beam' && item.useTable && selected != null) {
-      formula =
-          'وزن مرجع تیرآهن از جدول انتخابی و وزن هر متر × طول شاخه محاسبه می‌شود: ${selected.label}';
-    } else if (item.productId == 'wallpost') {
-      formula =
-          'برآورد وال‌پست ورقی: ضخامت × عرض بازشده × طول؛ خم‌ها و شکل مقطع باید در عرض بازشده لحاظ شوند.';
-    } else if (item.productId == 'stud' && !item.useTable) {
-      formula =
-          'برآورد هندسی گل‌میخ با سر؛ برای خرید، وزن جدول محصول یا باسکول دقیق‌تر است.';
-    }
-
     final unitPrice = _read(item.pricePerKg, 'قیمت هر کیلو', emptyValue: 0);
     if (unitPrice < 0) {
       throw const FormatException('قیمت پایه نمی‌تواند منفی باشد.');
@@ -391,6 +448,48 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
         unitPrice: rate,
       ));
     }
+    String? workbookComparison;
+    final reference = item.excelPreset;
+    if (!useExcel && reference != null) {
+      const nonGeometryKeys = {
+        'kgPerMetre',
+        'kgPerPiece',
+        'areaPerPieceM2',
+        'piecesPerBundle',
+      };
+      final comparable = reference.fieldValues.entries
+          .where((entry) => !nonGeometryKeys.contains(entry.key))
+          .toList();
+      var sameInputs = comparable.isNotEmpty &&
+          comparable.every((entry) {
+            final entered = values[entry.key];
+            return entered != null && (entered - entry.value).abs() < 1e-6;
+          });
+      if (sameInputs &&
+          (item.productId == 'channel' ||
+              item.productId == 'beam' ||
+              item.productId == 'hbeam')) {
+        sameInputs =
+            (result.kgPerMetre - (reference.kgPerMetre ?? 0)).abs() < 1e-6;
+      }
+      if (!sameInputs && comparable.isEmpty) {
+        sameInputs = (reference.kgPerMetre != null &&
+                (result.kgPerMetre - reference.kgPerMetre!).abs() < 1e-6) ||
+            (reference.kgPerPiece != null &&
+                (result.kgPerPiece - reference.kgPerPiece!).abs() < 1e-6);
+      }
+      if (sameInputs) {
+        final referenceKg = reference.kgPerPiece ??
+            (reference.kgPerMetre ?? 0) *
+                (values['pieceLengthM'] ?? reference.defaultPieceLengthM ?? 1);
+        final difference = result.kgPerPiece - referenceKg;
+        final market = reference.id.startsWith('market:');
+        workbookComparison =
+            'مقایسه با ردیف اکسل «${reference.label}»: مرجع ${fmt(referenceKg, decimals: 3)} kg/شاخه، فرمول دستی ${fmt(result.kgPerPiece, decimals: 3)} kg/شاخه؛ اختلاف ${difference >= 0 ? '+' : ''}${fmt(difference, decimals: 3)} kg. '
+            '${market ? 'این ردیف وزن منتشرشدهٔ بازار/کارخانه است و اختلاف با وزن نظری طبیعی است.' : 'اختلاف جزئی می‌تواند از گردکردن وزن مرجع در workbook باشد.'}';
+      }
+    }
+
     final hasCostInputs = unitPrice > 0 || item.services.isNotEmpty;
     final cost = hasCostInputs
         ? ProductConverter.calculateOrderCost(
@@ -400,7 +499,7 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
             services: services,
           )
         : null;
-    return _QuickItemEvaluation(result, cost, formula);
+    return _QuickItemEvaluation(result, cost, formula, workbookComparison);
   }
 
   List<MarketPresetItem> _presetsFor(_QuickItemDraft item) => item.presets;
@@ -494,6 +593,152 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
         ),
       );
 
+  List<MapEntry<String, String>> _excelDetailRows(
+      _QuickItemDraft item, QuickCalculatorExcelPreset p) {
+    String n(double? value, {int decimals = 2}) =>
+        value == null ? '—' : fmt(value, decimals: decimals);
+    final values = p.fieldValues;
+    final length = p.defaultPieceLengthM;
+    final kgm = p.kgPerMetre;
+    final kg6 = kgm == null ? null : kgm * 6;
+    final kg12 = kgm == null ? null : kgm * 12;
+    switch (item.productId) {
+      case 'plate':
+        return [
+          MapEntry('نوع', p.label.split(' — ').first),
+          MapEntry('ضخامت', '${n(values['thicknessMm'])} mm'),
+          MapEntry('طول', '${n((values['pieceLengthM'] ?? 0) * 100)} cm'),
+          MapEntry('عرض', '${n((values['widthMm'] ?? 0) / 10)} cm'),
+          MapEntry('وزن هر برگ', '${n(p.kgPerPiece, decimals: 3)} kg'),
+        ];
+      case 'channel':
+        final parts = p.id.split(':');
+        final series = parts.length > 1 ? parts[1] : '';
+        final heightMm = parts.length > 2 ? double.tryParse(parts[2]) : null;
+        final kind = switch (series) {
+          'upn' => 'UPN / استاندارد',
+          'upe' => 'UPE / استاندارد',
+          'iran_light' => 'بازار ایران — سبک',
+          'iran_heavy' => 'بازار ایران — سنگین',
+          _ => p.label.split(' — ').first,
+        };
+        return [
+          MapEntry('نوع', kind),
+          MapEntry('سبک / سنگین / استاندارد', kind),
+          MapEntry('وزن مرجع هر شاخه', '${n(p.kgPerPiece, decimals: 3)} kg'),
+          MapEntry('اندازه / ارتفاع', '${n(heightMm, decimals: 0)} mm'),
+          MapEntry('طول شاخه', '${n(length)} m'),
+          MapEntry('وزن مرجع هر متر', '${n(kgm, decimals: 4)} kg/m'),
+        ];
+      case 'rebar':
+        final grade = p.label.split(' — ').first;
+        final diameter = values['diameterMm'];
+        return [
+          MapEntry('نوع / گرید', grade),
+          MapEntry('قطر', '${n(diameter, decimals: 1)} mm'),
+          const MapEntry('طول شاخه', '۶ یا ۱۲ m'),
+          MapEntry('وزن مرجع ۶m', '${n(kg6, decimals: 3)} kg'),
+          MapEntry('وزن مرجع ۱۲m', '${n(kg12, decimals: 3)} kg'),
+          if (p.manufacturer != null) MapEntry('کارخانه/برند', p.manufacturer!),
+        ];
+      case 'angle':
+        final first = values['leg1Mm'];
+        final second = values['leg2Mm'];
+        return [
+          MapEntry('نوع بال', first == second ? 'مساوی' : 'نامساوی'),
+          MapEntry('اندازه مقطع', p.label.split(' | ').first),
+          MapEntry('طول بال ۱', '${n(first, decimals: 1)} mm'),
+          MapEntry('طول بال ۲', '${n(second, decimals: 1)} mm'),
+          MapEntry('ضخامت', '${n(values['thicknessMm'])} mm'),
+          const MapEntry('طول شاخه', '۶ یا ۱۲ m'),
+          MapEntry('وزن مرجع ۶m', '${n(kg6, decimals: 3)} kg'),
+          MapEntry('وزن مرجع ۱۲m', '${n(kg12, decimals: 3)} kg'),
+        ];
+      case 'beam':
+      case 'hbeam':
+        final parts = p.id.split(':');
+        final sizeText = RegExp(r'(?:IPE|INP|HEA|HEB|HEM)\s*([۰-۹0-9]+)')
+            .firstMatch(p.label)
+            ?.group(1);
+        final series = RegExp(r'\b(IPE|INP|HEA|HEB|HEM)\b')
+                .firstMatch(p.label)
+                ?.group(1) ??
+            p.label.split(' ').first;
+        return [
+          MapEntry('نوع / سری', series),
+          MapEntry('سایز / ارتفاع نامی', sizeText ?? parts.last),
+          MapEntry('کارخانه',
+              p.manufacturer ?? 'مرجع استاندارد (کارخانه در ردیف ذکر نشده)'),
+          MapEntry('طول مرجع', '${n(length)} m'),
+          MapEntry('وزن شاخه', '${n(p.kgPerPiece, decimals: 3)} kg'),
+          MapEntry('وزن مرجع هر متر', '${n(kgm, decimals: 4)} kg/m'),
+        ];
+      case 'wallpost':
+        final parts = p.id.split(':');
+        double? at(int index) =>
+            parts.length > index ? double.tryParse(parts[index]) : null;
+        return [
+          MapEntry('نوع', p.label.split(' — ').first),
+          const MapEntry('جنس', 'در Workbook مشخص نشده؛ فرض فولاد'),
+          MapEntry('جان', '${n((at(1) ?? 0) / 10)} cm'),
+          MapEntry('بال هر طرف', '${n((at(2) ?? 0) / 10)} cm'),
+          MapEntry('طول', '${n((at(3) ?? 0) / 10)} cm'),
+          MapEntry('ضخامت', '${n(at(4))} mm'),
+          MapEntry('وزن مرجع هر قطعه', '${n(p.kgPerPiece, decimals: 3)} kg'),
+        ];
+      case 'rhs':
+        return [
+          MapEntry('نوع مقطع', p.label.split(' ').first),
+          MapEntry('ارتفاع', '${n(values['heightMm'], decimals: 1)} mm'),
+          MapEntry('عرض', '${n(values['widthMm'], decimals: 1)} mm'),
+          MapEntry('ضخامت', '${n(values['thicknessMm'], decimals: 2)} mm'),
+          MapEntry('طول شاخه', '${n(length)} m'),
+          MapEntry('وزن مرجع شاخه', '${n(p.kgPerPiece, decimals: 3)} kg'),
+          MapEntry('وزن مرجع هر متر', '${n(kgm, decimals: 4)} kg/m'),
+        ];
+      case 'tee':
+        return [
+          MapEntry('نوع لبه', p.label.split(' — ').first),
+          MapEntry('نمره T', p.id.split(':').last),
+          const MapEntry('طول شاخه', '۶ یا ۱۲ m'),
+          MapEntry('وزن مرجع ۶m', '${n(kg6, decimals: 3)} kg'),
+          MapEntry('وزن مرجع ۱۲m', '${n(kg12, decimals: 3)} kg'),
+          MapEntry('وزن مرجع هر متر', '${n(kgm, decimals: 4)} kg/m'),
+        ];
+      case 'unit_item':
+        return [
+          MapEntry('نوع / طول تیرچه', p.label.split(' — ').first),
+          MapEntry('وزن مرجع هر شاخه', '${n(p.kgPerPiece, decimals: 3)} kg'),
+          MapEntry('بازه/یادداشت', p.label),
+        ];
+      default:
+        return [MapEntry('ردیف', p.label)];
+    }
+  }
+
+  Widget _excelDetailsCard(
+          _QuickItemDraft item, QuickCalculatorExcelPreset p) =>
+      Card(
+        color: const Color(0xfff6f8f9),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('مشخصات و وزن مرجع workbook',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 5),
+              for (final row in _excelDetailRows(item, p))
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Text('${row.key}: ${row.value}',
+                      style: const TextStyle(fontSize: 12)),
+                ),
+            ],
+          ),
+        ),
+      );
+
   void _applyExcelPreset(
       _QuickItemDraft item, QuickCalculatorExcelPreset? preset) {
     if (preset == null) return;
@@ -507,6 +752,34 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
     final length = preset.defaultPieceLengthM;
     if (length != null && item.fields['pieceLengthM'] != null) {
       item.fields['pieceLengthM']!.text = fmt(length, decimals: 3);
+    }
+    if (item.productId == 'channel' && item.fields['manualKgm'] != null) {
+      item.fields['manualKgm']!.text = fmt(preset.kgPerMetre ?? 0, decimals: 4);
+    }
+    if (item.productId == 'plate') {
+      final widthMm = preset.fieldValues['widthMm'];
+      final lengthM = preset.fieldValues['pieceLengthM'];
+      if (widthMm != null) {
+        item.fields['widthMm']!.text = fmt(widthMm / 10, decimals: 2);
+        item.dimensionUnits['widthMm'] = 'cm';
+      }
+      if (lengthM != null) {
+        item.fields['pieceLengthM']!.text = fmt(lengthM * 100, decimals: 2);
+        item.dimensionUnits['pieceLengthM'] = 'cm';
+      }
+    }
+    if (item.productId == 'wallpost') {
+      final idParts = preset.id.split(':');
+      if (idParts.length >= 5) {
+        item.fields['webWidthCm']!.text =
+            fmt((double.tryParse(idParts[1]) ?? 0) / 10, decimals: 2);
+        item.fields['flangeWidthCm']!.text =
+            fmt((double.tryParse(idParts[2]) ?? 0) / 10, decimals: 2);
+      }
+      if (length != null) {
+        item.fields['pieceLengthM']!.text = fmt(length * 100, decimals: 2);
+        item.dimensionUnits['pieceLengthM'] = 'cm';
+      }
     }
   }
 
@@ -530,16 +803,33 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
         }),
       ),
       if (item.useExcelCatalog && chosen != null) ...[
+        if ((item.productId == 'beam' || item.productId == 'hbeam') &&
+            item.excelFactories.isNotEmpty)
+          _select<String>(
+            label: 'کارخانه / برند (دادهٔ بازار اکسل)',
+            value: item.excelFactoryFilter ?? '__all__',
+            options: {
+              '__all__': 'همهٔ منابع و مرجع استاندارد',
+              for (final factory in item.excelFactories) factory: factory,
+            },
+            onChanged: (factory) => setState(() {
+              item.excelFactoryFilter = factory == '__all__' ? null : factory;
+              item.excelPresetId = item.visibleExcelPresets.firstOrNull?.id;
+              _applyExcelPreset(item, item.excelPreset);
+            }),
+          ),
         _select<String>(
-          label: 'ردیف اکسل — نوع، استاندارد، ابعاد و وزن',
+          label: 'ردیف اکسل — نوع، سایز، طول و وزن',
           value: chosen.id,
-          options: {for (final p in options) p.id: p.label},
+          options: {for (final p in item.visibleExcelPresets) p.id: p.label},
           onChanged: (id) => setState(() {
             item.excelPresetId = id;
             _applyExcelPreset(item, item.excelPreset);
           }),
         ),
-        infoBox('منبع و محدودیت داده', chosen.sourceNote),
+        _excelDetailsCard(item, chosen),
+        infoBox('فرمول/منبع و محدودیت داده',
+            '${item.spec.note}\n\n${chosen.sourceNote}'),
       ],
     ]);
   }
@@ -602,9 +892,11 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
     final usesPreset =
         (item.useTable && item.preset != null) || usesExcelPreset;
     final fieldsToShow = item.spec.fields.where((f) {
-      if (usesExcelPreset) {
-        return item.spec.hasMetres && f.key == 'pieceLengthM';
+      if (usesExcelPreset) return false;
+      if (item.productId == 'channel') {
+        return f.key == 'pieceLengthM';
       }
+      if (item.productId == 'wallpost' && f.key == 'widthMm') return false;
       if (f.key == 'piecesPerBundle' ||
           (item.productId == 'ghameh' && f.key == 'accessoriesKg')) {
         return false;
@@ -653,6 +945,14 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
           if (item.productId == 'cut_plate')
             infoBox('قاعده محاسبه',
                 'ابعاد را مثل یک ورق مستطیلی وارد کنید؛ وزن ورق کامل با همان روش محاسبه و سپس بر ۲ تقسیم می‌شود.'),
+          if (item.productId == 'angle' && !usesExcelPreset)
+            infoBox(
+              'نوع نبشی',
+              number(item.fields['leg1Mm']!.text) ==
+                      number(item.fields['leg2Mm']!.text)
+                  ? 'بال مساوی'
+                  : 'بال نامساوی',
+            ),
           for (final f in fieldsToShow)
             if (_isQuickDimension(f.key))
               _dimensionField(
@@ -667,6 +967,17 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
               )
             else
               _numberField(f.label, item.fields[f.key]!),
+          if (item.productId == 'channel' && !usesExcelPreset && !item.useTable)
+            _numberField(
+              'وزن مرجع هر متر ناودانی (kg/m)',
+              item.fields['manualKgm']!,
+              helper:
+                  'از جدول همان استاندارد/کارخانه وارد کنید؛ ارتفاع تنها وزن را تعیین نمی‌کند.',
+            ),
+          if (item.productId == 'wallpost' && !usesExcelPreset) ...[
+            _numberField('جان وال‌پست (cm)', item.fields['webWidthCm']!),
+            _numberField('بال هر طرف (cm)', item.fields['flangeWidthCm']!),
+          ],
           if (item.productId == 'ghameh')
             _dimensionField(
                 item, 'threadLengthCm', 'طول رزوه', item.threadLength),
@@ -700,6 +1011,12 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
                         style: const TextStyle(fontSize: 12)),
                     Text(evaluation.formula,
                         style: const TextStyle(fontSize: 11, color: muted)),
+                    if (evaluation.workbookComparison != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 5),
+                        child: Text(evaluation.workbookComparison!,
+                            style: const TextStyle(fontSize: 11, color: muted)),
+                      ),
                     if (evaluation.cost != null)
                       Text(
                           'قیمت پایه این قلم: ${fmt(evaluation.cost!.baseCost)} تومان',
