@@ -44,9 +44,9 @@ void main() {
     );
     await tester.tap(find.text('سپری').last);
     await tester.pumpAndSettle();
-    expect(find.text('انتخاب از داده‌های workbook اکسل'), findsOneWidget);
+    expect(find.text('استفاده از داده‌های کاربرگ اکسل'), findsOneWidget);
 
-    await tester.tap(find.text('انتخاب از داده‌های workbook اکسل'));
+    await tester.tap(find.text('استفاده از داده‌های کاربرگ اکسل'));
     await tester.pumpAndSettle();
     expect(find.textContaining('مرجع اکسل (جدا از وزن نظری هندسی)'),
         findsOneWidget);
@@ -56,7 +56,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('تیرچه / قطعه با وزن هر عدد').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('انتخاب از داده‌های workbook اکسل'));
+    await tester.tap(find.text('استفاده از داده‌های کاربرگ اکسل'));
     await tester.pumpAndSettle();
     expect(find.textContaining('مرجع اکسل (جدا از وزن نظری هندسی)'),
         findsOneWidget);
@@ -77,11 +77,11 @@ void main() {
 
     await tester.tap(find.text('استفاده از وزن مرجع جدول'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('انتخاب از داده‌های workbook اکسل'));
+    await tester.tap(find.text('استفاده از داده‌های کاربرگ اکسل'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('مشخصات و وزن مرجع workbook'), findsOneWidget);
+    expect(find.textContaining('مقادیر کاربرگ اکسل'), findsOneWidget);
 
-    await tester.tap(find.text('انتخاب از داده‌های workbook اکسل'));
+    await tester.tap(find.text('استفاده از داده‌های کاربرگ اکسل'));
     await tester.pumpAndSettle();
     expect(find.textContaining('۰٫۰۰۶۱۷'), findsOneWidget);
     expect(find.textContaining('مقایسه با ردیف اکسل'), findsOneWidget);
@@ -103,7 +103,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('تیرآهن IPE').last);
     await tester.pumpAndSettle();
-    final excelSwitch = find.text('انتخاب از داده‌های workbook اکسل');
+    final excelSwitch = find.text('استفاده از داده‌های کاربرگ اکسل');
     await tester.scrollUntilVisible(
       excelSwitch,
       300,
@@ -111,8 +111,8 @@ void main() {
     );
     await tester.tap(excelSwitch);
     await tester.pumpAndSettle();
-    final factoryLabel = find.text('کارخانه / برند (دادهٔ بازار اکسل)');
-    expect(factoryLabel, findsOneWidget);
+    final factoryLabel = find.text('کارخانه');
+    expect(factoryLabel, findsWidgets);
     final factoryDropdown = find.ancestor(
       of: factoryLabel,
       matching: find.byType(DropdownButtonFormField<String>),
@@ -121,7 +121,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('فایکو').last);
     await tester.pumpAndSettle();
-    expect(find.textContaining('کارخانه: فایکو'), findsOneWidget);
+    expect(find.text('فایکو'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
@@ -140,6 +140,111 @@ void main() {
     await tester.tap(find.text('نمونه بازار (غیرهمسان)'));
     await tester.pumpAndSettle();
     expect(find.text('وزن این ردیف: ۱۳۰٫۰۰۰ کیلوگرم'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets(
+      'calculator shows only workbook rows in Persian with clear lengths',
+      (tester) async {
+    tester.view.physicalSize = const Size(1000, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(body: QuickCalculatorView(workbookOnly: true)),
+    ));
+
+    expect(find.text('انتخاب ردیف از کاربرگ'), findsOneWidget);
+    expect(find.text('استفاده از داده‌های کاربرگ اکسل'), findsNothing);
+    expect(find.text('وزن مرجع جدول'), findsNothing);
+    expect(find.text('مقادیر ردیف انتخاب‌شده'), findsOneWidget);
+    expect(find.textContaining('سانتی‌متر'), findsWidgets);
+
+    await tester.tap(find.byType(DropdownButtonFormField<String>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('میلگرد').last);
+    await tester.pumpAndSettle();
+    expect(find.text('طول شاخه'), findsWidgets);
+    expect(find.text('۶ متر'), findsOneWidget);
+    expect(find.text('۱۲ متر'), findsOneWidget);
+    expect(find.text('وزن کل شاخه'), findsOneWidget);
+
+    await tester.tap(find.text('۶ متر'));
+    await tester.pumpAndSettle();
+    expect(find.text('وزن کل شاخه'), findsOneWidget);
+    expect(find.text('۱٫۳۳۲ کیلوگرم'), findsWidgets);
+    expect(find.textContaining('mm'), findsNothing);
+    expect(find.textContaining('kg'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('workbook rows show requested Persian fields for each product',
+      (tester) async {
+    tester.view.physicalSize = const Size(1000, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(body: QuickCalculatorView(workbookOnly: true)),
+    ));
+
+    Future<void> choose(String product) async {
+      await tester.tap(find.byType(DropdownButtonFormField<String>).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(product).last);
+      await tester.pumpAndSettle();
+    }
+
+    await choose('ناودانی');
+    expect(find.text('وزن کل شاخه'), findsWidgets);
+    expect(find.text('ارتفاع'), findsOneWidget);
+    expect(find.textContaining('متر'), findsWidgets);
+
+    await choose('نبشی');
+    expect(find.text('نوع بال'), findsOneWidget);
+    expect(find.text('طول یک بال'), findsOneWidget);
+
+    await choose('وال‌پست');
+    expect(find.text('جنس'), findsOneWidget);
+    expect(find.text('جان'), findsOneWidget);
+    expect(find.text('بال'), findsWidgets);
+    expect(find.text('وزن کل'), findsOneWidget);
+
+    await choose('پروفیل / قوطی');
+    expect(find.text('ارتفاع'), findsOneWidget);
+    expect(find.text('عرض'), findsOneWidget);
+    expect(find.text('ضخامت'), findsOneWidget);
+    expect(find.text('وزن کل شاخه'), findsOneWidget);
+
+    await choose('سپری');
+    expect(find.text('نوع لبه'), findsOneWidget);
+    expect(find.text('شمارهٔ سپری'), findsOneWidget);
+    expect(find.text('وزن شاخه'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('workbook-only beam keeps factory selection in Persian',
+      (tester) async {
+    tester.view.physicalSize = const Size(1000, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(body: QuickCalculatorView(workbookOnly: true)),
+    ));
+
+    await tester.tap(find.byType(DropdownButtonFormField<String>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تیرآهن').last);
+    await tester.pumpAndSettle();
+    expect(find.text('کارخانه'), findsWidgets);
+    final factoryDropdown = find.byType(DropdownButtonFormField<String>).at(1);
+    await tester.tap(factoryDropdown);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('فایکو').last);
+    await tester.pumpAndSettle();
+    expect(find.text('فایکو'), findsWidgets);
+    expect(find.text('وزن کل شاخه'), findsOneWidget);
+    expect(find.textContaining('market:'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

@@ -249,7 +249,7 @@ class _MarketHomeState extends State<MarketHome> with WidgetsBindingObserver {
                     chartQuote = q;
                     tab = 1;
                   })),
-          3 => const QuickCalculatorView(),
+          3 => const QuickCalculatorView(workbookOnly: true),
           4 => const QuickCalculatorView(),
           _ => InfoPage(c: c),
         };

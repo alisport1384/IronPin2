@@ -64,7 +64,9 @@ void main() {
     await t.tap(find.text('ماشین حساب'));
     await t.pumpAndSettle();
     expect(find.byType(QuickCalculatorView), findsOneWidget);
-    expect(find.text('نوع قلم'), findsOneWidget);
+    expect(find.text('نوع کالا'), findsOneWidget);
+    expect(find.text('انتخاب ردیف از کاربرگ'), findsOneWidget);
+    expect(find.text('انتخاب از داده‌های کاربرگ اکسل'), findsNothing);
     await t.tap(find.text('حساب سریع').last);
     await t.pumpAndSettle();
     expect(find.byType(QuickCalculatorView, skipOffstage: false),
@@ -163,20 +165,21 @@ void main() {
     expect(find.textContaining('ورق ۱۰ میل'), findsWidgets);
     expect(t.takeException(), isNull);
   });
-  testWidgets('calculator tab is a separate copy of the quick estimator',
+  testWidgets(
+      'calculator tab uses workbook-only view; quick tab stays complete',
       (t) async {
     await t.pumpWidget(IronPinApp(controller: c));
     await t.pumpAndSettle();
     await t.tap(find.text('ماشین حساب'));
     await t.pumpAndSettle();
     expect(find.byType(QuickCalculatorView), findsOneWidget);
-    expect(find.text('نوع قلم'), findsOneWidget);
+    expect(find.text('نوع کالا'), findsOneWidget);
 
     await t.tap(find.text('حساب سریع').last);
     await t.pumpAndSettle();
     expect(find.byType(QuickCalculatorView, skipOffstage: false),
         findsNWidgets(2));
-    expect(find.text('نوع قلم'), findsOneWidget);
+    expect(find.text('نوع کالا'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 

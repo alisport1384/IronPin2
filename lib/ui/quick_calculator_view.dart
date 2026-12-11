@@ -42,6 +42,7 @@ class _QuickItemDraft {
   bool useExcelCatalog = false;
   String? excelPresetId;
   String? excelFactoryFilter;
+  double? selectedExcelLengthM;
   String? presetId;
   final Map<String, TextEditingController> fields = {};
   final Map<String, String> dimensionUnits = {};
@@ -141,6 +142,7 @@ class _QuickItemDraft {
     useExcelCatalog = false;
     excelFactoryFilter = null;
     excelPresetId = excelPresets.firstOrNull?.id;
+    selectedExcelLengthM = excelPresets.firstOrNull?.defaultPieceLengthM;
     if (productId == 'channel' && fields['manualKgm'] != null) {
       final firstWeight = excelPresets.firstOrNull?.kgPerMetre;
       if (firstWeight != null) {
@@ -194,7 +196,9 @@ class _QuickItemEvaluation {
 /// Quick multi-line steel estimator. Uses the calculator's established product
 /// and service engine; market weights remain visibly identified as references.
 class QuickCalculatorView extends StatefulWidget {
-  const QuickCalculatorView({super.key});
+  final bool workbookOnly;
+
+  const QuickCalculatorView({super.key, this.workbookOnly = false});
 
   @override
   State<QuickCalculatorView> createState() => _QuickCalculatorViewState();
@@ -221,6 +225,29 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
     'tee': 'سپری',
     'unit_item': 'تیرچه / قطعه با وزن هر عدد',
   };
+  static const _workbookProducts = <String, String>{
+    'plate': 'ورق',
+    'channel': 'ناودانی',
+    'rebar': 'میلگرد',
+    'angle': 'نبشی',
+    'beam': 'تیرآهن',
+    'hbeam': 'تیرآهن هاش',
+    'wallpost': 'وال‌پست',
+    'rhs': 'پروفیل / قوطی',
+    'tee': 'سپری',
+  };
+  Map<String, String> get _visibleProducts =>
+      widget.workbookOnly ? _workbookProducts : _products;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.workbookOnly) {
+      final item = _items.first;
+      item.useExcelCatalog = true;
+      _applyExcelPreset(item, item.excelPreset);
+    }
+  }
 
   @override
   void dispose() {
@@ -290,11 +317,16 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
           (item.spec.hasMetres && field.key == 'pieceLengthM');
       final valueFromExcel =
           useExcel && excelSelected.fieldValues.containsKey(field.key);
-      var value = valueFromExcel
-          ? excelSelected.fieldValues[field.key]!
-          : useTable && !neededForTable
-              ? field.initial
-              : _read(item.fields[field.key]!, field.label);
+      var value = useExcel && field.key == 'pieceLengthM'
+          ? (item.selectedExcelLengthM ??
+              excelSelected.fieldValues['pieceLengthM'] ??
+              excelSelected.defaultPieceLengthM ??
+              field.initial)
+          : valueFromExcel
+              ? excelSelected.fieldValues[field.key]!
+              : useTable && !neededForTable
+                  ? field.initial
+                  : _read(item.fields[field.key]!, field.label);
       if (item.productId == 'ghameh' && field.key == 'accessoriesKg') {
         // The quick-tab bolt model matches rebar: body weight only.
         value = 0;
@@ -322,7 +354,14 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
     double? overrideArea;
     if (useExcel) {
       overrideKgm = excelSelected.kgPerMetre;
-      overrideKgPiece = excelSelected.kgPerPiece;
+      final selectedLength =
+          item.selectedExcelLengthM ?? excelSelected.defaultPieceLengthM;
+      final isWorkbookLengthChange = selectedLength != null &&
+          excelSelected.defaultPieceLengthM != null &&
+          (selectedLength - excelSelected.defaultPieceLengthM!).abs() > 1e-9;
+      overrideKgPiece = isWorkbookLengthChange && overrideKgm != null
+          ? null
+          : excelSelected.kgPerPiece;
       overrideArea = excelSelected.areaPerPieceM2;
     } else if (item.useTable && selected != null) {
       overrideKgm = selected.kgPerMetre;
@@ -593,85 +632,219 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
         ),
       );
 
+  bool _usesBranchLengthChoice(_QuickItemDraft item) => const {
+        'angle',
+        'beam',
+        'channel',
+        'hbeam',
+        'rebar',
+        'rhs',
+        'tee'
+      }.contains(item.productId);
+
+  double _workbookWeightForLength(QuickCalculatorExcelPreset p) {
+    final selectedLength = p.defaultPieceLengthM;
+    if (selectedLength == null) return p.kgPerPiece ?? 0;
+    return p.kgPerPiece ?? (p.kgPerMetre ?? 0) * selectedLength;
+  }
+
+  String _excelOptionLabel(_QuickItemDraft item, QuickCalculatorExcelPreset p) {
+    String n(double? value, {int decimals = 2}) =>
+        value == null ? '—' : fmt(value, decimals: decimals);
+    final values = p.fieldValues;
+    final kg = _workbookWeightForLength(p);
+    switch (item.productId) {
+      case 'plate':
+        final kind = p.label.split(' — ').first.replaceAll('*', '').trim();
+        return '$kind؛ ضخامت ${n(values['thicknessMm'])} میلی‌متر؛ '
+            '${n((values['widthMm'] ?? 0) / 10)} در '
+            '${n((values['pieceLengthM'] ?? 0) * 100)} سانتی‌متر؛ '
+            '${n(p.kgPerPiece, decimals: 3)} کیلوگرم';
+      case 'channel':
+        final parts = p.id.split(':');
+        final series = parts.length > 1 ? parts[1] : '';
+        final kind = switch (series) {
+          'upn' => 'استاندارد، یو پی ان',
+          'upe' => 'استاندارد، یو پی ای',
+          'iran_light' => 'سبک',
+          'iran_heavy' => 'سنگین',
+          _ => 'ناودانی',
+        };
+        return '$kind؛ ارتفاع ${n(parts.length > 2 ? double.tryParse(parts[2]) : null, decimals: 0)} میلی‌متر؛ '
+            '${n(p.defaultPieceLengthM)} متر؛ ${n(kg, decimals: 3)} کیلوگرم';
+      case 'rebar':
+        final grade = p.label
+            .split(' — ')
+            .first
+            .replaceAll('A1', 'گرید یک')
+            .replaceAll('A2', 'گرید دو')
+            .replaceAll('A3', 'گرید سه');
+        return '$grade؛ قطر '
+            '${n(values['diameterMm'], decimals: 0)} میلی‌متر؛ '
+            'وزن شاخه ۱۲ متری ${n(p.kgPerPiece, decimals: 3)} کیلوگرم';
+      case 'angle':
+        final a = values['leg1Mm'];
+        final b = values['leg2Mm'];
+        final kind = a == b ? 'بال مساوی' : 'بال نامساوی';
+        return '$kind؛ ${n(a, decimals: 0)} در ${n(b, decimals: 0)} در '
+            '${n(values['thicknessMm'], decimals: 1)} میلی‌متر؛ '
+            '${n(p.defaultPieceLengthM)} متر؛ ${n(kg, decimals: 3)} کیلوگرم';
+      case 'beam':
+      case 'hbeam':
+        final size = RegExp(r'(?:IPE|INP|HEA|HEB|HEM)\s*([۰-۹0-9]+)')
+                .firstMatch(p.label)
+                ?.group(1) ??
+            p.id.split(':').last;
+        final series = RegExp(r'\b(IPE|INP|HEA|HEB|HEM)\b')
+                .firstMatch(p.label)
+                ?.group(1) ??
+            '';
+        final persianSeries = switch (series) {
+          'IPE' => 'آی‌پی‌ای',
+          'INP' => 'آی‌ان‌پی',
+          'HEA' => 'هاش سبک',
+          'HEB' => 'هاش سنگین',
+          'HEM' => 'هاش فوق‌سنگین',
+          _ => 'تیرآهن',
+        };
+        final maker = p.manufacturer == null ? '' : '؛ ${p.manufacturer}';
+        return '$persianSeries؛ سایز $size؛ وزن مرجع '
+            '${n(kg, decimals: 3)} کیلوگرم$maker';
+      case 'wallpost':
+        final parts = p.id.split(':');
+        double? at(int index) =>
+            parts.length > index ? double.tryParse(parts[index]) : null;
+        return 'جان ${n((at(1) ?? 0) / 10)}، بال '
+            '${n((at(2) ?? 0) / 10)}، ضخامت ${n(at(4))} میلی‌متر؛ '
+            'طول ${n((at(3) ?? 0) / 10)} سانتی‌متر';
+      case 'rhs':
+        final parts = p.id.split(':');
+        final type = parts.length > 1
+            ? (parts[1] == 'square' ? 'مربع' : 'مستطیل')
+            : 'قوطی';
+        return '$type؛ ${n(values['heightMm'], decimals: 0)} در '
+            '${n(values['widthMm'], decimals: 0)} در '
+            '${n(values['thicknessMm'], decimals: 2)} میلی‌متر؛ '
+            '${n(p.defaultPieceLengthM)} متر؛ ${n(kg, decimals: 3)} کیلوگرم';
+      case 'tee':
+        final edge = p.label.split(' — ').first;
+        final teeNumber = p.id.split(':').last.replaceFirst('T', '');
+        return '$edge؛ نمره $teeNumber؛ '
+            '${n(p.defaultPieceLengthM)} متر؛ ${n(kg, decimals: 3)} کیلوگرم';
+      default:
+        return p.label;
+    }
+  }
+
   List<MapEntry<String, String>> _excelDetailRows(
       _QuickItemDraft item, QuickCalculatorExcelPreset p) {
     String n(double? value, {int decimals = 2}) =>
         value == null ? '—' : fmt(value, decimals: decimals);
+    String cm(double? mm, {int decimals = 2}) =>
+        n(mm == null ? null : mm / 10, decimals: decimals);
     final values = p.fieldValues;
-    final length = p.defaultPieceLengthM;
-    final kgm = p.kgPerMetre;
-    final kg6 = kgm == null ? null : kgm * 6;
-    final kg12 = kgm == null ? null : kgm * 12;
+    final length = item.selectedExcelLengthM ?? p.defaultPieceLengthM;
+    final weight = p.kgPerMetre != null && length != null
+        ? (p.kgPerPiece != null && p.defaultPieceLengthM == length
+            ? p.kgPerPiece!
+            : p.kgPerMetre! * length)
+        : p.kgPerPiece;
+    final weightText = '${n(weight, decimals: 3)} کیلوگرم';
     switch (item.productId) {
       case 'plate':
         return [
-          MapEntry('نوع', p.label.split(' — ').first),
-          MapEntry('ضخامت', '${n(values['thicknessMm'])} mm'),
-          MapEntry('طول', '${n((values['pieceLengthM'] ?? 0) * 100)} cm'),
-          MapEntry('عرض', '${n((values['widthMm'] ?? 0) / 10)} cm'),
-          MapEntry('وزن هر برگ', '${n(p.kgPerPiece, decimals: 3)} kg'),
+          MapEntry(
+              'نوع', p.label.split(' — ').first.replaceAll('*', '').trim()),
+          MapEntry('ضخامت', '${n(values['thicknessMm'])} میلی‌متر'),
+          MapEntry(
+              'طول', '${n((values['pieceLengthM'] ?? 0) * 100)} سانتی‌متر'),
+          MapEntry('عرض', '${cm(values['widthMm'])} سانتی‌متر'),
+          MapEntry('وزن کل هر برگ', weightText),
         ];
       case 'channel':
         final parts = p.id.split(':');
         final series = parts.length > 1 ? parts[1] : '';
-        final heightMm = parts.length > 2 ? double.tryParse(parts[2]) : null;
         final kind = switch (series) {
-          'upn' => 'UPN / استاندارد',
-          'upe' => 'UPE / استاندارد',
-          'iran_light' => 'بازار ایران — سبک',
-          'iran_heavy' => 'بازار ایران — سنگین',
-          _ => p.label.split(' — ').first,
+          'upn' => 'استاندارد (یو پی ان)',
+          'upe' => 'استاندارد (یو پی ای)',
+          'iran_light' => 'سبک',
+          'iran_heavy' => 'سنگین',
+          _ => 'ناودانی',
         };
         return [
           MapEntry('نوع', kind),
-          MapEntry('سبک / سنگین / استاندارد', kind),
-          MapEntry('وزن مرجع هر شاخه', '${n(p.kgPerPiece, decimals: 3)} kg'),
-          MapEntry('اندازه / ارتفاع', '${n(heightMm, decimals: 0)} mm'),
-          MapEntry('طول شاخه', '${n(length)} m'),
-          MapEntry('وزن مرجع هر متر', '${n(kgm, decimals: 4)} kg/m'),
+          MapEntry('سبک، سنگین یا استاندارد', kind),
+          MapEntry('وزن کل شاخه', weightText),
+          MapEntry(
+              'اندازه',
+              n(parts.length > 2 ? double.tryParse(parts[2]) : null,
+                  decimals: 0)),
+          MapEntry('ارتفاع',
+              '${n(((parts.length > 2 ? double.tryParse(parts[2]) : null) ?? 0) / 1000, decimals: 3)} متر'),
+          MapEntry('طول شاخه', '${n(length)} متر'),
         ];
       case 'rebar':
-        final grade = p.label.split(' — ').first;
-        final diameter = values['diameterMm'];
         return [
-          MapEntry('نوع / گرید', grade),
-          MapEntry('قطر', '${n(diameter, decimals: 1)} mm'),
-          const MapEntry('طول شاخه', '۶ یا ۱۲ m'),
-          MapEntry('وزن مرجع ۶m', '${n(kg6, decimals: 3)} kg'),
-          MapEntry('وزن مرجع ۱۲m', '${n(kg12, decimals: 3)} kg'),
-          if (p.manufacturer != null) MapEntry('کارخانه/برند', p.manufacturer!),
+          MapEntry(
+              'نوع',
+              p.label
+                  .split(' — ')
+                  .first
+                  .replaceAll('A1', 'گرید یک')
+                  .replaceAll('A2', 'گرید دو')
+                  .replaceAll('A3', 'گرید سه')),
+          MapEntry('قطر', '${n(values['diameterMm'], decimals: 0)} میلی‌متر'),
+          MapEntry('طول شاخه', '${n(length)} متر'),
+          MapEntry('وزن کل شاخه', weightText),
+          MapEntry('وزن شاخهٔ ۶ متری',
+              '${n((p.kgPerMetre ?? 0) * 6, decimals: 3)} کیلوگرم'),
+          MapEntry('وزن شاخهٔ ۱۲ متری',
+              '${n((p.kgPerMetre ?? 0) * 12, decimals: 3)} کیلوگرم'),
         ];
       case 'angle':
         final first = values['leg1Mm'];
         final second = values['leg2Mm'];
+        final equal = first == second;
         return [
-          MapEntry('نوع بال', first == second ? 'مساوی' : 'نامساوی'),
-          MapEntry('اندازه مقطع', p.label.split(' | ').first),
-          MapEntry('طول بال ۱', '${n(first, decimals: 1)} mm'),
-          MapEntry('طول بال ۲', '${n(second, decimals: 1)} mm'),
-          MapEntry('ضخامت', '${n(values['thicknessMm'])} mm'),
-          const MapEntry('طول شاخه', '۶ یا ۱۲ m'),
-          MapEntry('وزن مرجع ۶m', '${n(kg6, decimals: 3)} kg'),
-          MapEntry('وزن مرجع ۱۲m', '${n(kg12, decimals: 3)} kg'),
+          MapEntry('نوع بال', equal ? 'مساوی' : 'نامساوی'),
+          MapEntry('اندازه',
+              '${n(first, decimals: 0)} × ${n(second, decimals: 0)} × ${n(values['thicknessMm'], decimals: 1)} میلی‌متر'),
+          MapEntry(equal ? 'طول یک بال' : 'طول بال ۱',
+              '${n(first, decimals: 0)} میلی‌متر'),
+          if (!equal)
+            MapEntry('طول بال ۲', '${n(second, decimals: 0)} میلی‌متر'),
+          MapEntry('طول شاخه', '${n(length)} متر'),
+          MapEntry('وزن کل شاخه', weightText),
         ];
       case 'beam':
       case 'hbeam':
-        final parts = p.id.split(':');
-        final sizeText = RegExp(r'(?:IPE|INP|HEA|HEB|HEM)\s*([۰-۹0-9]+)')
-            .firstMatch(p.label)
-            ?.group(1);
+        final size = RegExp(r'(?:IPE|INP|HEA|HEB|HEM)\s*([۰-۹0-9]+)')
+                .firstMatch(p.label)
+                ?.group(1) ??
+            p.id.split(':').last;
+        final statedHeight =
+            RegExp(r'سایز\s*([۰-۹0-9]+)\s*mm').firstMatch(p.label)?.group(1);
+        final height =
+            statedHeight ?? fmt((number(size) ?? 0) * 10, decimals: 0);
         final series = RegExp(r'\b(IPE|INP|HEA|HEB|HEM)\b')
                 .firstMatch(p.label)
                 ?.group(1) ??
-            p.label.split(' ').first;
+            '';
+        final type = switch (series) {
+          'IPE' => 'آی‌پی‌ای',
+          'INP' => 'آی‌ان‌پی',
+          'HEA' => 'هاش سبک',
+          'HEB' => 'هاش سنگین',
+          'HEM' => 'هاش فوق‌سنگین',
+          _ => item.productId == 'hbeam' ? 'هاش' : 'تیرآهن',
+        };
         return [
-          MapEntry('نوع / سری', series),
-          MapEntry('سایز / ارتفاع نامی', sizeText ?? parts.last),
-          MapEntry('کارخانه',
-              p.manufacturer ?? 'مرجع استاندارد (کارخانه در ردیف ذکر نشده)'),
-          MapEntry('طول مرجع', '${n(length)} m'),
-          MapEntry('وزن شاخه', '${n(p.kgPerPiece, decimals: 3)} kg'),
-          MapEntry('وزن مرجع هر متر', '${n(kgm, decimals: 4)} kg/m'),
+          MapEntry('کارخانه', p.manufacturer ?? 'در ردیف کاربرگ ثبت نشده'),
+          MapEntry('نوع', type),
+          MapEntry('سایز', size),
+          MapEntry('ارتفاع', '$height میلی‌متر'),
+          MapEntry('طول شاخه', '${n(length)} متر'),
+          MapEntry('وزن کل شاخه', weightText),
         ];
       case 'wallpost':
         final parts = p.id.split(':');
@@ -679,60 +852,76 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
             parts.length > index ? double.tryParse(parts[index]) : null;
         return [
           MapEntry('نوع', p.label.split(' — ').first),
-          const MapEntry('جنس', 'در Workbook مشخص نشده؛ فرض فولاد'),
-          MapEntry('جان', '${n((at(1) ?? 0) / 10)} cm'),
-          MapEntry('بال هر طرف', '${n((at(2) ?? 0) / 10)} cm'),
-          MapEntry('طول', '${n((at(3) ?? 0) / 10)} cm'),
-          MapEntry('ضخامت', '${n(at(4))} mm'),
-          MapEntry('وزن مرجع هر قطعه', '${n(p.kgPerPiece, decimals: 3)} kg'),
+          const MapEntry('جنس', 'در کاربرگ ثبت نشده'),
+          MapEntry('جان', '${cm(at(1))} سانتی‌متر'),
+          MapEntry('بال', '${cm(at(2))} سانتی‌متر'),
+          MapEntry('طول', '${cm(at(3))} سانتی‌متر'),
+          MapEntry('ضخامت', '${n(at(4))} میلی‌متر'),
+          MapEntry('وزن کل', weightText),
         ];
       case 'rhs':
+        final parts = p.id.split(':');
+        final type = parts.length > 1
+            ? (parts[1] == 'square' ? 'مربع' : 'مستطیل')
+            : 'قوطی';
         return [
-          MapEntry('نوع مقطع', p.label.split(' ').first),
-          MapEntry('ارتفاع', '${n(values['heightMm'], decimals: 1)} mm'),
-          MapEntry('عرض', '${n(values['widthMm'], decimals: 1)} mm'),
-          MapEntry('ضخامت', '${n(values['thicknessMm'], decimals: 2)} mm'),
-          MapEntry('طول شاخه', '${n(length)} m'),
-          MapEntry('وزن مرجع شاخه', '${n(p.kgPerPiece, decimals: 3)} kg'),
-          MapEntry('وزن مرجع هر متر', '${n(kgm, decimals: 4)} kg/m'),
+          MapEntry('نوع', type),
+          MapEntry('ارتفاع', '${n(values['heightMm'], decimals: 0)} میلی‌متر'),
+          MapEntry('عرض', '${n(values['widthMm'], decimals: 0)} میلی‌متر'),
+          MapEntry(
+              'ضخامت', '${n(values['thicknessMm'], decimals: 2)} میلی‌متر'),
+          MapEntry('طول شاخه', '${n(length)} متر'),
+          MapEntry('وزن کل شاخه', weightText),
         ];
       case 'tee':
         return [
           MapEntry('نوع لبه', p.label.split(' — ').first),
-          MapEntry('نمره T', p.id.split(':').last),
-          const MapEntry('طول شاخه', '۶ یا ۱۲ m'),
-          MapEntry('وزن مرجع ۶m', '${n(kg6, decimals: 3)} kg'),
-          MapEntry('وزن مرجع ۱۲m', '${n(kg12, decimals: 3)} kg'),
-          MapEntry('وزن مرجع هر متر', '${n(kgm, decimals: 4)} kg/m'),
-        ];
-      case 'unit_item':
-        return [
-          MapEntry('نوع / طول تیرچه', p.label.split(' — ').first),
-          MapEntry('وزن مرجع هر شاخه', '${n(p.kgPerPiece, decimals: 3)} kg'),
-          MapEntry('بازه/یادداشت', p.label),
+          MapEntry('شمارهٔ سپری', p.id.split(':').last.replaceFirst('T', '')),
+          MapEntry('طول شاخه', '${n(length)} متر'),
+          MapEntry('وزن شاخه', weightText),
         ];
       default:
-        return [MapEntry('ردیف', p.label)];
+        return [MapEntry('ردیف', _excelOptionLabel(item, p))];
     }
   }
 
   Widget _excelDetailsCard(
           _QuickItemDraft item, QuickCalculatorExcelPreset p) =>
       Card(
-        color: const Color(0xfff6f8f9),
+        color: const Color(0xfff3f8f8),
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('مشخصات و وزن مرجع workbook',
-                  style: TextStyle(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 5),
+              Text(
+                widget.workbookOnly
+                    ? 'مقادیر ردیف انتخاب‌شده'
+                    : 'مقادیر کاربرگ اکسل',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 7),
               for (final row in _excelDetailRows(item, p))
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 2),
-                  child: Text('${row.key}: ${row.value}',
-                      style: const TextStyle(fontSize: 12)),
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        flex: 4,
+                        child:
+                            Text(row.key, style: const TextStyle(fontSize: 13)),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        flex: 5,
+                        child: Text(row.value,
+                            textAlign: TextAlign.start,
+                            style: const TextStyle(
+                                fontSize: 13, fontWeight: FontWeight.w600)),
+                      ),
+                    ],
+                  ),
                 ),
             ],
           ),
@@ -750,6 +939,7 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
       }
     }
     final length = preset.defaultPieceLengthM;
+    item.selectedExcelLengthM = length;
     if (length != null && item.fields['pieceLengthM'] != null) {
       item.fields['pieceLengthM']!.text = fmt(length, decimals: 3);
     }
@@ -787,12 +977,13 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
     final options = item.excelPresets;
     if (options.isEmpty) return const SizedBox.shrink();
     final chosen = item.excelPreset;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SwitchListTile(
+    final children = <Widget>[];
+    if (!widget.workbookOnly) {
+      children.add(SwitchListTile(
         contentPadding: EdgeInsets.zero,
-        title: const Text('انتخاب از داده‌های workbook اکسل'),
-        subtitle: const Text(
-            'یادداشت هر ردیف نوع مرجع را مشخص می‌کند؛ جدا از وزن نظری هندسی.'),
+        title: const Text('استفاده از داده‌های کاربرگ اکسل'),
+        subtitle:
+            const Text('وزن و مقادیر ردیف انتخاب‌شده از کاربرگ خوانده می‌شود.'),
         value: item.useExcelCatalog,
         onChanged: (value) => setState(() {
           item.useExcelCatalog = value;
@@ -801,37 +992,79 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
             _applyExcelPreset(item, item.excelPreset);
           }
         }),
-      ),
-      if (item.useExcelCatalog && chosen != null) ...[
-        if ((item.productId == 'beam' || item.productId == 'hbeam') &&
-            item.excelFactories.isNotEmpty)
-          _select<String>(
-            label: 'کارخانه / برند (دادهٔ بازار اکسل)',
-            value: item.excelFactoryFilter ?? '__all__',
-            options: {
-              '__all__': 'همهٔ منابع و مرجع استاندارد',
-              for (final factory in item.excelFactories) factory: factory,
-            },
-            onChanged: (factory) => setState(() {
-              item.excelFactoryFilter = factory == '__all__' ? null : factory;
-              item.excelPresetId = item.visibleExcelPresets.firstOrNull?.id;
-              _applyExcelPreset(item, item.excelPreset);
-            }),
-          ),
-        _select<String>(
-          label: 'ردیف اکسل — نوع، سایز، طول و وزن',
-          value: chosen.id,
-          options: {for (final p in item.visibleExcelPresets) p.id: p.label},
-          onChanged: (id) => setState(() {
-            item.excelPresetId = id;
+      ));
+    }
+    if (item.useExcelCatalog && chosen != null) {
+      if ((item.productId == 'beam' || item.productId == 'hbeam') &&
+          item.excelFactories.isNotEmpty) {
+        children.add(_select<String>(
+          label: 'کارخانه',
+          value: item.excelFactoryFilter ?? '__all__',
+          options: {
+            '__all__': 'همهٔ کارخانه‌ها و ردیف‌های استاندارد',
+            for (final factory in item.excelFactories) factory: factory,
+          },
+          onChanged: (factory) => setState(() {
+            item.excelFactoryFilter = factory == '__all__' ? null : factory;
+            item.excelPresetId = item.visibleExcelPresets.firstOrNull?.id;
             _applyExcelPreset(item, item.excelPreset);
           }),
-        ),
-        _excelDetailsCard(item, chosen),
-        infoBox('فرمول/منبع و محدودیت داده',
-            '${item.spec.note}\n\n${chosen.sourceNote}'),
-      ],
-    ]);
+        ));
+      }
+      children.add(_select<String>(
+        label: 'انتخاب ردیف از کاربرگ',
+        value: chosen.id,
+        options: {
+          for (final p in item.visibleExcelPresets)
+            p.id: _excelOptionLabel(item, p),
+        },
+        onChanged: (id) => setState(() {
+          item.excelPresetId = id;
+          _applyExcelPreset(item, item.excelPreset);
+        }),
+      ));
+      if (widget.workbookOnly &&
+          _usesBranchLengthChoice(item) &&
+          chosen.kgPerMetre != null) {
+        final selectedLength =
+            item.selectedExcelLengthM ?? chosen.defaultPieceLengthM ?? 6.0;
+        children.add(Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(bottom: 6),
+                child: Text('طول شاخه',
+                    style: TextStyle(fontWeight: FontWeight.w600)),
+              ),
+              SegmentedButton<double>(
+                segments: const [
+                  ButtonSegment<double>(value: 6, label: Text('۶ متر')),
+                  ButtonSegment<double>(value: 12, label: Text('۱۲ متر')),
+                ],
+                selected: {selectedLength},
+                onSelectionChanged: (values) => setState(() {
+                  item.selectedExcelLengthM = values.first;
+                  final lengthField = item.fields['pieceLengthM'];
+                  if (lengthField != null) {
+                    lengthField.text = fmt(values.first, decimals: 0);
+                  }
+                }),
+              ),
+            ],
+          ),
+        ));
+      }
+      children.add(_excelDetailsCard(item, chosen));
+      if (!widget.workbookOnly) {
+        children.add(infoBox('منبع داده', chosen.sourceNote));
+      }
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    );
   }
 
   Widget _presetControls(_QuickItemDraft item) {
@@ -892,7 +1125,7 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
     final usesPreset =
         (item.useTable && item.preset != null) || usesExcelPreset;
     final fieldsToShow = item.spec.fields.where((f) {
-      if (usesExcelPreset) return false;
+      if (widget.workbookOnly || usesExcelPreset) return false;
       if (item.productId == 'channel') {
         return f.key == 'pieceLengthM';
       }
@@ -929,23 +1162,33 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
               ),
           ]),
           _select<String>(
-            label: 'نوع قلم',
+            label: 'نوع کالا',
             value: item.productId,
-            options: _products,
-            onChanged: (v) => setState(() => item.changeProduct(v)),
+            options: _visibleProducts,
+            onChanged: (v) => setState(() {
+              item.changeProduct(v);
+              if (widget.workbookOnly) {
+                item.useExcelCatalog = true;
+                item.useTable = false;
+                _applyExcelPreset(item, item.excelPreset);
+              }
+            }),
           ),
-          if (item.presetGroup != null) _presetControls(item),
+          if (!widget.workbookOnly && item.presetGroup != null)
+            _presetControls(item),
           _excelCatalogControls(item),
-          if (item.productId == 'ghameh')
+          if (!widget.workbookOnly && item.productId == 'ghameh')
             infoBox('فرض محاسبه بلت',
                 'مشخصات بدنه مانند میلگرد است. طول رزوه را جداگانه وارد کنید؛ کاهش تقریبی برای رزوه متریک برشی از قطر اسمی تا ریشه محاسبه می‌شود. در رزوه رول‌شده این کسر تقریباً اعمال نمی‌شود.'),
-          if (item.productId == 'wallpost')
+          if (!widget.workbookOnly && item.productId == 'wallpost')
             infoBox('فرض مقطع وال‌پست',
                 'این محاسبه برای ورق خم‌شده است و عرض بازشده (مجموع جان و بال‌ها) را می‌خواهد؛ برای U/قوطی، مقطع واقعی یا وزن هر متر را وارد کنید.'),
-          if (item.productId == 'cut_plate')
+          if (!widget.workbookOnly && item.productId == 'cut_plate')
             infoBox('قاعده محاسبه',
                 'ابعاد را مثل یک ورق مستطیلی وارد کنید؛ وزن ورق کامل با همان روش محاسبه و سپس بر ۲ تقسیم می‌شود.'),
-          if (item.productId == 'angle' && !usesExcelPreset)
+          if (!widget.workbookOnly &&
+              item.productId == 'angle' &&
+              !usesExcelPreset)
             infoBox(
               'نوع نبشی',
               number(item.fields['leg1Mm']!.text) ==
@@ -988,7 +1231,11 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
                   'طول پیش‌فرض شاخه ۶ متر است؛ در صورت نیاز قابل ویرایش است.',
                   style: TextStyle(fontSize: 11, color: muted)),
             ),
-          _numberField('تعداد ${item.spec.pieceLabel} (پیش‌فرض ۱)', item.count),
+          _numberField(
+              widget.workbookOnly
+                  ? 'تعداد شاخه / برگ / قطعه'
+                  : 'تعداد ${item.spec.pieceLabel} (پیش‌فرض ۱)',
+              item.count),
           _numberField('قیمت پایه هر کیلو (تومان؛ اختیاری)', item.pricePerKg,
               helper:
                   'نرخ را خودتان وارد کنید؛ قیمت بازار به‌طور خودکار حدس زده نمی‌شود.'),
@@ -1009,9 +1256,11 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
                     Text(
                         'وزن هر ${item.spec.pieceLabel}: ${fmt(evaluation.conversion.kgPerPiece, decimals: 3)} کیلوگرم',
                         style: const TextStyle(fontSize: 12)),
-                    Text(evaluation.formula,
-                        style: const TextStyle(fontSize: 11, color: muted)),
-                    if (evaluation.workbookComparison != null)
+                    if (!widget.workbookOnly)
+                      Text(evaluation.formula,
+                          style: const TextStyle(fontSize: 11, color: muted)),
+                    if (!widget.workbookOnly &&
+                        evaluation.workbookComparison != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 5),
                         child: Text(evaluation.workbookComparison!,
@@ -1141,7 +1390,9 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
             if (i < evaluations.length && evaluations[i] != null)
               _summaryRow(i, _items[i], evaluations[i]!),
           const Divider(height: 24),
-          _totalLine('جمع وزن نظری', '${fmt(totalKg, decimals: 3)} کیلوگرم',
+          _totalLine(
+              widget.workbookOnly ? 'جمع وزن بر اساس کاربرگ' : 'جمع وزن نظری',
+              '${fmt(totalKg, decimals: 3)} کیلوگرم',
               strong: true),
           _totalLine('جمع کالا', '${fmt(base)} تومان'),
           _totalLine('جمع خدمات', '${fmt(services)} تومان'),
@@ -1180,7 +1431,9 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
 
   Widget _summaryRow(int index, _QuickItemDraft item, _QuickItemEvaluation e) {
     final selectedId = item.useExcelCatalog
-        ? item.excelPreset?.id
+        ? (widget.workbookOnly && item.excelPreset != null
+            ? _excelOptionLabel(item, item.excelPreset!)
+            : item.excelPreset?.id)
         : item.useTable
             ? item.preset?.id
             : null;
@@ -1197,7 +1450,9 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
             '${fmt(index + 1)}. ${_products[item.productId]}${selectedId == null ? '' : ' — $selectedId'}',
             style: const TextStyle(fontWeight: FontWeight.w700)),
         Text(
-            'تعداد ${fmt(e.conversion.totalPieces, decimals: 0)} ${item.spec.pieceLabel} × ${fmt(e.conversion.kgPerPiece, decimals: 3)} kg = ${fmt(e.conversion.totalKg, decimals: 3)} kg',
+            widget.workbookOnly
+                ? 'وزن هر شاخه / برگ: ${fmt(e.conversion.kgPerPiece, decimals: 3)} کیلوگرم × ${fmt(e.conversion.totalPieces, decimals: 0)} = ${fmt(e.conversion.totalKg, decimals: 3)} کیلوگرم'
+                : 'تعداد ${fmt(e.conversion.totalPieces, decimals: 0)} ${item.spec.pieceLabel} × ${fmt(e.conversion.kgPerPiece, decimals: 3)} kg = ${fmt(e.conversion.totalKg, decimals: 3)} kg',
             style: const TextStyle(fontSize: 12)),
         if (e.cost != null)
           Text(
@@ -1271,14 +1526,18 @@ class _QuickCalculatorViewState extends State<QuickCalculatorView> {
     }
 
     return ListView(padding: const EdgeInsets.all(16), children: [
-      const Text('حساب سریع',
-          style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
+      Text(widget.workbookOnly ? 'ماشین حساب' : 'حساب سریع',
+          style: const TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
       const SizedBox(height: 4),
-      const Text(
-          'وزن نظری چند قلم فولادی، عملیات هر قلم و جمع سفارش؛ نرخ خدمات را دستی وارد کنید.',
-          style: TextStyle(fontSize: 12, color: muted)),
-      infoBox('مبنای محاسبه',
-          'ابعاد و وزن‌های مرجع با منبع/فرض در هر قلم مشخص‌اند. نتیجه برآورد نظری است و وزن باسکول یا فاکتور کارخانه برای تسویه اولویت دارد.'),
+      Text(
+        widget.workbookOnly
+            ? 'کالا را انتخاب کنید؛ مقادیر و وزن هر شاخه یا برگ از کاربرگ اکسل نمایش داده می‌شود.'
+            : 'وزن نظری چند قلم فولادی، عملیات هر قلم و جمع سفارش؛ نرخ خدمات را دستی وارد کنید.',
+        style: const TextStyle(fontSize: 12, color: muted),
+      ),
+      if (!widget.workbookOnly)
+        infoBox('مبنای محاسبه',
+            'ابعاد و وزن‌های مرجع با منبع/فرض در هر قلم مشخص‌اند. نتیجه برآورد نظری است و وزن باسکول یا فاکتور کارخانه برای تسویه اولویت دارد.'),
       for (var i = 0; i < _items.length; i++) _itemCard(_items[i], i),
       OutlinedButton.icon(
         onPressed: () => setState(() => _items.add(_QuickItemDraft('rebar'))),
